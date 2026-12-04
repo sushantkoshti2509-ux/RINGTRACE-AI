@@ -46,12 +46,20 @@ class MuleInterceptionEngine:
             "friction_index": "MEDIUM",
         },
         "DUAL_BANK_HOLD": {
-            "name": "Targeted Dual-Institution Inward Hold",
+            "name": "Cross-Bank Freeze Alert",
             "code": "STRAT_REG_03",
-            "description": "Receiving institution temporarily holds inbound cross-bank remittance for compliance clearance.",
+            "description": "Partner banks coordinate an immediate temporary inward hold while reviewing transfers.",
             "regulatory_basis": "Prevention of Money Laundering Act (PMLA) Section 12AA & Inter-Bank Clearing Guidelines",
             "effectiveness_rate": 0.98,
             "friction_index": "MEDIUM_HIGH",
+        },
+        "SILENT_OBSERVATION": {
+            "name": "Silent Police Observation (No Freeze)",
+            "code": "STRAT_REG_04",
+            "description": "Monitors downstream transfers silently and logs an immutable law enforcement trail without freezing accounts.",
+            "regulatory_basis": "NCRP 1930 Real-Time Evidence Preservation & LEA Intelligence Protocol",
+            "effectiveness_rate": 0.0,
+            "friction_index": "NONE",
         },
     }
 
@@ -401,34 +409,31 @@ class MuleInterceptionEngine:
         return G, txs, metadata
 
     def _build_hybrid_ecosystem_topology(self) -> Tuple[nx.DiGraph, List[Dict[str, Any]], Dict[str, Any]]:
-        """5. Hybrid Relational Topology (Clean 8-Node Interconnected 4-Bank Ecosystem)."""
+        """5. Hybrid Relational Topology (Unified 5-Bank FIH26 Ecosystem)."""
         G = nx.DiGraph()
-        # Exactly 2 accounts per bank across the 4 banks
         nodes_spec = [
-            ("BANK_A:A101", "A101", "BANK_A", "Laundering Originator & Return Node", 1, "CIRCULAR_LOOP"),
-            ("BANK_A:A102", "A102", "BANK_A", "Dispersion Distributor Account", 1, "FAN_OUT_DISPERSION"),
-            ("BANK_B:B205", "B205", "BANK_B", "Inter-Bank Transit Conduit", 1, "CIRCULAR_LOOP"),
-            ("BANK_B:B201", "B201", "BANK_B", "Smurfing Feeder Account", 1, "FAN_IN_SMURFING"),
-            ("BANK_C:C310", "C310", "BANK_C", "Cooperative Settlement Bridge", 1, "CIRCULAR_LOOP"),
-            ("BANK_C:C301", "C301", "BANK_C", "Central Mule Collector & Aggregator", 1, "FAN_IN_SMURFING"),
-            ("BANK_D:D410", "D410", "BANK_D", "Wealth Remittance Relay Node", 1, "CIRCULAR_LOOP"),
-            ("BANK_D:D401", "D401", "BANK_D", "Cash-Out Exit Mule Account", 1, "FAN_OUT_DISPERSION"),
+            ("BANK_A:SNB01", "SNB01", "BANK_A", "Sahyadri Public Sector Originator", 1, "CIRCULAR_LOOP"),
+            ("BANK_A:SNB02", "SNB02", "BANK_A", "Sahyadri Dispersion Feeder", 1, "FAN_OUT_DISPERSION"),
+            ("BANK_B:MRD01", "MRD01", "BANK_B", "Meridian Private Bank Conduit", 1, "CIRCULAR_LOOP"),
+            ("BANK_B:MRD02", "MRD02", "BANK_B", "Meridian Smurfing Feeder", 1, "FAN_IN_SMURFING"),
+            ("BANK_C:UNN01", "UNN01", "BANK_C", "Unnati SFB Settlement Bridge", 1, "CIRCULAR_LOOP"),
+            ("BANK_C:UNN02", "UNN02", "BANK_C", "Unnati SFB Collector Hub", 1, "FAN_IN_SMURFING"),
+            ("BANK_D:DUC01", "DUC01", "BANK_D", "Deccan Urban Co-op Relay", 1, "CIRCULAR_LOOP"),
+            ("BANK_E:SWP01", "SWP01", "BANK_E", "Swift Payments Cash-Out Node", 1, "FAN_OUT_DISPERSION"),
         ]
         for nid, code, bank, role, is_mule, pat in nodes_spec:
-            G.add_node(nid, account_code=code, bank_id=bank, raw_id=code, role=role, is_mule=is_mule, pattern_type=pat)
+            b_name = config.BANK_METADATA.get(bank, {}).get("name", bank)
+            G.add_node(nid, account_code=code, bank_id=bank, bank_name=b_name, raw_id=code, role=role, is_mule=is_mule, pattern_type=pat)
 
         edges_spec = [
-            # 1. 4-Bank Circular Loop
-            ("BANK_A:A101", "BANK_B:B205", 50000.0, "2026-11-20 14:02:10", "TXN_HYB_001", True, "BANK_A", "BANK_B", 1, "CIRCULAR_LOOP", "IMPS_INSTANT"),
-            ("BANK_B:B205", "BANK_C:C310", 48000.0, "2026-11-20 14:16:45", "TXN_HYB_002", True, "BANK_B", "BANK_C", 1, "CIRCULAR_LOOP", "IMPS_INSTANT"),
-            ("BANK_C:C310", "BANK_D:D410", 46000.0, "2026-11-20 14:31:18", "TXN_HYB_003", True, "BANK_C", "BANK_D", 1, "CIRCULAR_LOOP", "NEFT_SETTLEMENT"),
-            ("BANK_D:D410", "BANK_A:A101", 44000.0, "2026-11-20 14:44:02", "TXN_HYB_004", True, "BANK_D", "BANK_A", 1, "CIRCULAR_LOOP", "UPI_INSTANT"),
-            # 2. Cross-Bank Smurfing Feeder
-            ("BANK_B:B201", "BANK_C:C301", 48500.0, "2026-11-20 15:10:00", "TXN_HYB_005", True, "BANK_B", "BANK_C", 1, "FAN_IN_SMURFING", "IMPS_INSTANT"),
-            # 3. Cross-Bank Dispersion Cash-Out
-            ("BANK_A:A102", "BANK_D:D401", 35000.0, "2026-11-20 16:01:00", "TXN_HYB_006", True, "BANK_A", "BANK_D", 1, "FAN_OUT_DISPERSION", "UPI_P2P"),
-            # 4. Background Normal Inter-Bank Clearing
-            ("BANK_C:C301", "BANK_A:A102", 28000.0, "2026-11-20 16:30:00", "TXN_HYB_007", True, "BANK_C", "BANK_A", 0, "INTERBANK_CLEARING", "NEFT_SETTLEMENT"),
+            ("BANK_A:SNB01", "BANK_B:MRD01", 50000.0, "2025-09-12 14:02:10", "TXN_HYB_001", True, "BANK_A", "BANK_B", 1, "CIRCULAR_LOOP", "IMPS"),
+            ("BANK_B:MRD01", "BANK_C:UNN01", 48000.0, "2025-09-12 14:16:45", "TXN_HYB_002", True, "BANK_B", "BANK_C", 1, "CIRCULAR_LOOP", "IMPS"),
+            ("BANK_C:UNN01", "BANK_D:DUC01", 46000.0, "2025-09-12 14:31:18", "TXN_HYB_003", True, "BANK_C", "BANK_D", 1, "CIRCULAR_LOOP", "NEFT"),
+            ("BANK_D:DUC01", "BANK_E:SWP01", 44500.0, "2025-09-12 14:40:00", "TXN_HYB_004", True, "BANK_D", "BANK_E", 1, "CIRCULAR_LOOP", "UPI"),
+            ("BANK_E:SWP01", "BANK_A:SNB01", 43000.0, "2025-09-12 14:49:02", "TXN_HYB_005", True, "BANK_E", "BANK_A", 1, "CIRCULAR_LOOP", "UPI"),
+            ("BANK_B:MRD02", "BANK_C:UNN02", 48500.0, "2025-09-12 15:10:00", "TXN_HYB_006", True, "BANK_B", "BANK_C", 1, "FAN_IN_SMURFING", "IMPS"),
+            ("BANK_A:SNB02", "BANK_E:SWP01", 35000.0, "2025-09-12 16:01:00", "TXN_HYB_007", True, "BANK_A", "BANK_E", 1, "FAN_OUT_DISPERSION", "UPI"),
+            ("BANK_C:UNN02", "BANK_A:SNB02", 28000.0, "2025-09-12 16:30:00", "TXN_HYB_008", True, "BANK_C", "BANK_A", 0, "INTERBANK_CLEARING", "NEFT"),
         ]
 
         txs = []
@@ -438,21 +443,20 @@ class MuleInterceptionEngine:
 
         metadata = {
             "topology_type": "HYBRID",
-            "title": "5. Four-Bank Unified Relational Fraud Network Topology",
-            "badge": "Unified 4-Bank Ecosystem (Clean Mesh)",
-            "flow_summary": "Bank A ➔ Bank B ➔ Bank C ➔ Bank D interconnected with circular, smurfing, and dispersion patterns",
-            "what_is_happening": "All four banks (Bank A, Bank B, Bank C, Bank D) exchange funds across institutional boundaries. The network highlights suspicious circular cycling (A101➔B205➔C310➔D410➔A101), cross-bank smurfing (B201➔C301), and rapid dispersion (A102➔D401) alongside legitimate interbank clearing.",
-            "gnn_learning": "The Graph Neural Network learns multi-relational structural topologies across banks, identifying accounts with high mule probability based on graph motifs rather than isolated transaction amounts.",
-            "disclaimer": "These are potential investigation patterns, not automatic proof of fraud.",
+            "title": "Five-Bank Unified FIH26 Cross-Institution Network Topology",
+            "badge": "Unified 5-Bank FIH26 Ecosystem",
+            "flow_summary": "Sahyadri National Bank ➔ Meridian Bank ➔ Unnati SFB ➔ Deccan Urban Co-op ➔ Swift Payments Bank",
+            "what_is_happening": "All five FIH26 institutions exchange funds across clearing boundaries. Multi-hop transfers pass through public sector (Sahyadri), private (Meridian), SFB (Unnati), co-operative (Deccan), and payments bank (Swift) rails.",
+            "gnn_learning": "The Graph Neural Network learns structural topologies across all five institutions, spotting pass-through velocity and shared device/payee clusters.",
+            "disclaimer": "These are model-flagged investigation patterns from RBIH FIH26, not automatic proof of fraud.",
             "steps": [
-                "Circular Loop: A101 (Bank A) ➔ B205 (Bank B) ➔ C310 (Bank C) ➔ D410 (Bank D) ➔ A101 (Bank A).",
-                "Smurfing Aggregation: B201 (Bank B) funnels ₹48,500 structured micro-deposit into C301 (Bank C).",
-                "Dispersion Cash-Out: A102 (Bank A) splits ₹35,000 to exit mule D401 (Bank D).",
-                "Inter-Bank Clearing: Normal institutional clearing flow from C301 to A102 (₹28,000).",
+                "Sahyadri National Bank routes funds via IMPS to Meridian Bank transit accounts.",
+                "Meridian Bank forwards tranches across Unnati SFB & Deccan Urban Co-op nodes.",
+                "Final rapid dispersion hits Swift Payments Bank e-wallets and QR exit accounts.",
             ],
             "total_volume": float(sum(d["amount"] for _, _, d in G.edges(data=True))),
             "suspicious_volume": float(sum(d["amount"] for _, _, d in G.edges(data=True) if d.get("is_suspicious") == 1)),
-            "banks_involved": ["BANK_A", "BANK_B", "BANK_C", "BANK_D"],
+            "banks_involved": ["BANK_A", "BANK_B", "BANK_C", "BANK_D", "BANK_E"],
         }
         return G, txs, metadata
 
@@ -477,29 +481,64 @@ class MuleInterceptionEngine:
         self._ensure_data()
         df = self.transactions
 
-        # 1. Suspicious Circular Transactions (4-Bank loop)
-        circ_df = df[df["pattern_type"].str.contains("CIRCULAR", na=False)].head(max_suspicious_per_pattern)
+        # 1. Suspicious Circular Transactions (from string tag OR real structural SCC cycles in FIH26 ledger)
+        circ_df = df[df["pattern_type"].str.contains("CIRCULAR", na=False)].head(max_suspicious_per_pattern).copy()
 
         # 2. Suspicious Fan-Out Splitters
-        fan_out_df = df[df["pattern_type"].str.contains("FAN_OUT", na=False)].head(max_suspicious_per_pattern)
+        fan_out_df = df[df["pattern_type"].str.contains("FAN_OUT", na=False)].head(max_suspicious_per_pattern).copy()
 
         # 3. Suspicious Fan-In Collectors
-        fan_in_df = df[df["pattern_type"].str.contains("FAN_IN", na=False)].head(max_suspicious_per_pattern)
+        fan_in_df = df[df["pattern_type"].str.contains("FAN_IN", na=False)].head(max_suspicious_per_pattern).copy()
+
+        if circ_df.empty or fan_out_df.empty or fan_in_df.empty:
+            susp_all = df[df["is_suspicious"] == 1].copy()
+            if not susp_all.empty:
+                susp_g = nx.DiGraph()
+                for s_a, r_a in zip(susp_all["sender_account"].astype(str), susp_all["receiver_account"].astype(str)):
+                    if s_a != r_a:
+                        susp_g.add_edge(s_a, r_a)
+
+                if circ_df.empty:
+                    scc_nodes = set()
+                    for comp in sorted(nx.strongly_connected_components(susp_g), key=len, reverse=True):
+                        if len(comp) >= 2:
+                            scc_nodes.update(comp)
+                            if len(scc_nodes) >= 18:
+                                break
+                    if scc_nodes:
+                        mask = susp_all["sender_account"].astype(str).isin(scc_nodes) & susp_all["receiver_account"].astype(str).isin(scc_nodes)
+                        circ_df = susp_all[mask].head(max_suspicious_per_pattern).copy()
+                        circ_df["pattern_type"] = "CIRCULAR_LAYERING"
+
+                if fan_out_df.empty:
+                    splitters = {n for n, deg in susp_g.out_degree() if deg >= 3}
+                    if splitters:
+                        top_splitter = max(splitters, key=lambda n: susp_g.out_degree(n))
+                        fan_out_df = susp_all[susp_all["sender_account"].astype(str) == top_splitter].head(max_suspicious_per_pattern).copy()
+                        fan_out_df["pattern_type"] = "FAN_OUT_SPLITTER"
+
+                if fan_in_df.empty:
+                    collectors = {n for n, deg in susp_g.in_degree() if deg >= 3}
+                    if collectors:
+                        top_collector = max(collectors, key=lambda n: susp_g.in_degree(n))
+                        fan_in_df = susp_all[susp_all["receiver_account"].astype(str) == top_collector].head(max_suspicious_per_pattern).copy()
+                        fan_in_df["pattern_type"] = "FAN_IN_COLLECTOR"
 
         # 4. Multi-Hop Rapid Chains / Transit
-        transit_df = df[df["pattern_type"].str.contains("CHAIN|RAPID", na=False)].head(max_suspicious_per_pattern)
+        transit_df = df[df["pattern_type"].str.contains("CHAIN|RAPID", na=False)].head(max_suspicious_per_pattern).copy()
         if transit_df.empty:
-            transit_df = df[(df["is_suspicious"] == 1) & (df["is_cross_bank"] == True)].tail(max_suspicious_per_pattern)
+            transit_df = df[(df["is_suspicious"] == 1) & (df["is_cross_bank"] == True)].tail(max_suspicious_per_pattern).copy()
+            transit_df["pattern_type"] = "CROSS_BANK_CHAIN"
 
-        # 5. Legitimate Inter-Bank Clearing Flows connecting all 4 institutions
+        # 5. Legitimate Inter-Bank Clearing Flows connecting all 5 institutions
         norm_cross = df[(df["is_suspicious"] == 0) & (df["is_cross_bank"] == True)]
         bank_pairs = [
             ("BANK_A", "BANK_B"), ("BANK_B", "BANK_A"),
             ("BANK_B", "BANK_C"), ("BANK_C", "BANK_B"),
             ("BANK_C", "BANK_D"), ("BANK_D", "BANK_C"),
-            ("BANK_D", "BANK_A"), ("BANK_A", "BANK_D"),
-            ("BANK_A", "BANK_C"), ("BANK_C", "BANK_A"),
-            ("BANK_B", "BANK_D"), ("BANK_D", "BANK_B"),
+            ("BANK_D", "BANK_E"), ("BANK_E", "BANK_D"),
+            ("BANK_E", "BANK_A"), ("BANK_A", "BANK_E"),
+            ("BANK_A", "BANK_C"), ("BANK_B", "BANK_D"),
         ]
         norm_samples = []
         for sb, rb in bank_pairs:
@@ -508,9 +547,14 @@ class MuleInterceptionEngine:
 
         # 6. Intra-bank transfers within each bank to establish internal texture
         norm_intra = df[(df["is_suspicious"] == 0) & (df["is_cross_bank"] == False)]
-        for b in ["BANK_A", "BANK_B", "BANK_C", "BANK_D"]:
+        for b in config.SIMULATED_BANKS:
             s = norm_intra[norm_intra["sender_bank"] == b].head(1)
             norm_samples.append(s)
+
+        acc_meta = {}
+        if self.accounts is not None and not self.accounts.empty:
+            for _, row in self.accounts.iterrows():
+                acc_meta[str(row.get("account_id", ""))] = row.to_dict()
 
         ecosystem_df = pd.concat([circ_df, fan_out_df, fan_in_df, transit_df] + norm_samples).drop_duplicates(subset=["transaction_id"])
 
@@ -546,25 +590,49 @@ class MuleInterceptionEngine:
 
             # Assign roles based on pattern & bank
             if u not in G:
-                role_u = "Retail UPI Node" if s_bank == "BANK_A" else ("Corporate Treasury" if s_bank == "BANK_B" else ("Cooperative Credit" if s_bank == "BANK_C" else "Wealth Remittance"))
+                u_info = acc_meta.get(s, acc_meta.get(s_raw, {}))
+                s_bank_name = config.BANK_METADATA.get(s_bank, {}).get("name", s_bank)
+                role_u = f"{s_bank_name} Customer"
                 if is_susp == 1:
                     if pat_type == "FAN_OUT_DISPERSION": role_u = "Primary Fan-Out Splitter"
                     elif pat_type == "FAN_IN_SMURFING": role_u = "Smurfing Feeder Account"
                     elif pat_type == "CIRCULAR_LOOP": role_u = "Circular Layering Mule"
                     else: role_u = "Cross-Bank Transit Relay"
-                G.add_node(u, raw_id=s_raw, bank_id=s_bank, is_mule=is_susp, role=role_u, pattern_type=pat_type)
+                G.add_node(
+                    u,
+                    raw_id=s_raw,
+                    bank_id=s_bank,
+                    bank_name=s_bank_name,
+                    customer_name=str(u_info.get("customer_name", s_raw)),
+                    ifsc=str(u_info.get("ifsc", "")),
+                    is_mule=is_susp,
+                    role=role_u,
+                    pattern_type=pat_type,
+                )
 
             if v not in G:
-                role_v = "Retail UPI Node" if r_bank == "BANK_A" else ("Corporate Settlement" if r_bank == "BANK_B" else ("Cooperative Member" if r_bank == "BANK_C" else "Remittance Beneficiary"))
+                v_info = acc_meta.get(r, acc_meta.get(r_raw, {}))
+                r_bank_name = config.BANK_METADATA.get(r_bank, {}).get("name", r_bank)
+                role_v = f"{r_bank_name} Beneficiary"
                 if is_susp == 1:
                     if pat_type == "FAN_IN_SMURFING": role_v = "Central Mule Collector"
                     elif pat_type == "FAN_OUT_DISPERSION": role_v = "Terminal Cash-Out Mule"
                     elif pat_type == "CIRCULAR_LOOP": role_v = "Circular Layering Mule"
                     else: role_v = "Cross-Bank Transit Relay"
-                G.add_node(v, raw_id=r_raw, bank_id=r_bank, is_mule=is_susp, role=role_v, pattern_type=pat_type)
+                G.add_node(
+                    v,
+                    raw_id=r_raw,
+                    bank_id=r_bank,
+                    bank_name=r_bank_name,
+                    customer_name=str(v_info.get("customer_name", r_raw)),
+                    ifsc=str(v_info.get("ifsc", "")),
+                    is_mule=is_susp,
+                    role=role_v,
+                    pattern_type=pat_type,
+                )
 
             # Edge properties
-            channel = "IMPS_INSTANT" if is_susp == 1 else ("UPI_P2P" if amt < 50000 else "NEFT_SETTLEMENT")
+            channel = str(tx.get("transaction_type") or ("IMPS" if is_susp == 1 else "UPI"))
             is_cross = (s_bank != r_bank)
 
             G.add_edge(
@@ -597,8 +665,8 @@ class MuleInterceptionEngine:
 
         metadata = {
             "network_id": "MULTI_BANK_UNIFIED_ECOSYSTEM",
-            "title": "Unified Four-Bank Financial Clearing & Mule Detection Ecosystem",
-            "banks_involved": ["BANK_A", "BANK_B", "BANK_C", "BANK_D"],
+            "title": "Unified Five-Bank FIH26 Cross-Institution Clearing & Mule Detection Ecosystem",
+            "banks_involved": list(config.SIMULATED_BANKS),
             "total_nodes": G.number_of_nodes(),
             "total_edges": G.number_of_edges(),
             "total_volume": float(sum(d.get("amount", 0.0) for _, _, d in G.edges(data=True))),
@@ -657,6 +725,8 @@ class MuleInterceptionEngine:
                 "node_id": node,
                 "masked_id": self.mask_account_id(node),
                 "bank_id": bank,
+                "bank_name": G.nodes[node].get("bank_name") or config.BANK_METADATA.get(bank, {}).get("name", bank),
+                "customer_name": G.nodes[node].get("customer_name", self.mask_account_id(node)),
                 "role": role,
                 "betweenness_centrality": round(float(b_score), 4),
                 "in_degree": in_d,
@@ -727,18 +797,31 @@ class MuleInterceptionEngine:
         else:
             downstream_volume = min(total_ring_volume, raw_downstream)
 
-        # Effectiveness factor adjusted by delay window (30m to 120m)
-        delay_factor = min(1.0, delay_minutes / 60.0)
-        eff_rate = strategy["effectiveness_rate"] * (0.8 + 0.2 * delay_factor)
-        eff_rate = min(0.99, max(0.50, eff_rate))
+        # Effectiveness factor adjusted by delay window (30m to 120m); silent observation logs trail with 0 freeze
+        if strategy_key == "SILENT_OBSERVATION":
+            intercepted_amount = 0.0
+            leakage_amount = total_ring_volume
+            interception_rate_pct = 0.0
+            neutralized_count = 0
+            downstream_nodes_out = []
+            severed_edges_out = []
+        else:
+            delay_factor = min(1.0, delay_minutes / 60.0)
+            eff_rate = strategy["effectiveness_rate"] * (0.8 + 0.2 * delay_factor)
+            eff_rate = min(0.99, max(0.50, eff_rate))
 
-        intercepted_amount = round(min(total_ring_volume, downstream_volume * eff_rate), 2)
-        leakage_amount = max(0.0, round(total_ring_volume - intercepted_amount, 2))
-        interception_rate_pct = min(100.0, round((intercepted_amount / max(1.0, total_ring_volume)) * 100, 1))
+            intercepted_amount = round(min(total_ring_volume, downstream_volume * eff_rate), 2)
+            leakage_amount = max(0.0, round(total_ring_volume - intercepted_amount, 2))
+            interception_rate_pct = min(100.0, round((intercepted_amount / max(1.0, total_ring_volume)) * 100, 1))
+            neutralized_count = len(downstream_nodes)
+            downstream_nodes_out = sorted(list(downstream_nodes))
+            severed_edges_out = [(u, v) for u, v, _ in downstream_edges]
 
-        # Neutralized accounts count
-        neutralized_count = len(downstream_nodes)
         total_ring_accounts = len(ring.get("member_accounts", list(G.nodes())))
+        innocent_affected = sum(
+            1 for n in downstream_nodes_out
+            if int(G.nodes[n].get("is_mule", 1)) == 0
+        )
 
         # NCRP 1930 Time Advantage
         time_advantage_min = int(delay_minutes * 0.85)
@@ -767,12 +850,13 @@ class MuleInterceptionEngine:
             "funds_leaked_inr": leakage_amount,
             "interception_rate_pct": interception_rate_pct,
             "downstream_accounts_neutralized": neutralized_count,
+            "innocent_users_affected": innocent_affected,
             "total_ring_accounts": total_ring_accounts,
-            "downstream_nodes_list": sorted(list(downstream_nodes)),
-            "severed_edges_count": len(downstream_edges),
-            "severed_edges": [(u, v) for u, v, _ in downstream_edges],
+            "downstream_nodes_list": downstream_nodes_out,
+            "severed_edges_count": len(severed_edges_out),
+            "severed_edges": severed_edges_out,
             "ncrp_time_advantage_minutes": time_advantage_min,
-            "collateral_retail_friction": "0.0% (Targeted node is verified non-retail mule)",
+            "collateral_retail_friction": f"{innocent_affected} innocent accounts affected",
             "audit_trail": {
                 "officer_id": officer_id,
                 "decision_timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),

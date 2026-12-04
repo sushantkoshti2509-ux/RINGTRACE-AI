@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../api';
+import { formatBankName } from '../constants/banks';
 import { Eye, RefreshCw, X } from 'lucide-react';
 
 function maskAccount(acc) {
@@ -22,8 +23,7 @@ function formatAlertDate(alt) {
 }
 
 function formatBank(bank) {
-  if (!bank) return 'Bank';
-  return String(bank).replace(/BANK_/gi, 'Bank ').replace(/_/g, ' ');
+  return formatBankName(bank);
 }
 
 function formatReason(reason) {
@@ -65,7 +65,37 @@ export default function AlertsView() {
   };
 
   useEffect(() => {
-    fetchAlerts(false);
+    let cancelled = false;
+    const load = async () => {
+      setIsLoading(true);
+      setErrorMsg('');
+      try {
+        let url = '/api/v1/alerts?limit=50';
+        if (statusFilter !== 'ALL') url += `&status=${encodeURIComponent(statusFilter)}`;
+        const res = await apiFetch(url);
+        if (cancelled) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled) {
+            setAlerts(Array.isArray(data) ? data : (data.alerts || []));
+            setErrorMsg('');
+          }
+        } else {
+          setErrorMsg('Could not load alerts.');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to fetch alerts:', err);
+          setErrorMsg('Connection error while loading alerts.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, [statusFilter]);
 
   const updateAlertStatus = async (alertId, newStatus) => {

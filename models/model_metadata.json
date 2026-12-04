@@ -27,89 +27,91 @@
     "pagerank",
     "clustering_coeff",
     "behavioral_risk_score",
+    "profile_type_AGRICULTURE",
     "profile_type_GIG_WORKER",
     "profile_type_MERCHANT",
-    "profile_type_MULE_SUSPECT",
+    "profile_type_PENSIONER",
     "profile_type_REGULAR_P2P",
     "profile_type_SALARIED",
     "profile_type_STUDENT_FIRST_TIME",
     "bank_id_BANK_A",
     "bank_id_BANK_B",
     "bank_id_BANK_C",
-    "bank_id_BANK_D"
+    "bank_id_BANK_D",
+    "bank_id_BANK_E"
   ],
-  "optimal_threshold": 0.75,
-  "champion_model": "Random Forest",
+  "optimal_threshold": 0.92,
+  "champion_model": "XGBoost",
   "metrics": {
     "Random Forest": {
       "model_name": "Random Forest",
-      "threshold": 0.75,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "false_positive_rate": 0.0,
+      "threshold": 0.857,
+      "accuracy": 0.9931,
+      "precision": 0.4339,
+      "recall": 0.3216,
+      "f1_score": 0.3694,
+      "pr_auc": 0.237,
+      "roc_auc": 0.8842,
+      "false_positive_rate": 0.0027,
       "confusion_matrix": {
-        "TN": 27,
-        "FP": 0,
-        "FN": 0,
-        "TP": 3
+        "TN": 275565,
+        "FP": 737,
+        "FN": 1192,
+        "TP": 565
       }
     },
     "XGBoost": {
       "model_name": "XGBoost",
-      "threshold": 0.75,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "false_positive_rate": 0.0,
+      "threshold": 0.92,
+      "accuracy": 0.993,
+      "precision": 0.4378,
+      "recall": 0.3887,
+      "f1_score": 0.4118,
+      "pr_auc": 0.2699,
+      "roc_auc": 0.8956,
+      "false_positive_rate": 0.0032,
       "confusion_matrix": {
-        "TN": 27,
-        "FP": 0,
-        "FN": 0,
-        "TP": 3
+        "TN": 275425,
+        "FP": 877,
+        "FN": 1074,
+        "TP": 683
       },
-      "scale_pos_weight": 6.5
+      "scale_pos_weight": 157.68
     },
     "Logistic Regression": {
       "model_name": "Logistic Regression",
-      "threshold": 0.75,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "false_positive_rate": 0.0,
+      "threshold": 0.9079,
+      "accuracy": 0.9851,
+      "precision": 0.1421,
+      "recall": 0.2681,
+      "f1_score": 0.1857,
+      "pr_auc": 0.077,
+      "roc_auc": 0.8537,
+      "false_positive_rate": 0.0103,
       "confusion_matrix": {
-        "TN": 27,
-        "FP": 0,
-        "FN": 0,
-        "TP": 3
+        "TN": 273458,
+        "FP": 2844,
+        "FN": 1286,
+        "TP": 471
       }
     },
     "Isolation Forest": {
       "model_name": "Isolation Forest",
-      "threshold": 0.7469,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "false_positive_rate": 0.0,
+      "threshold": 0.3273,
+      "accuracy": 0.8863,
+      "precision": 0.014,
+      "recall": 0.2442,
+      "f1_score": 0.0264,
+      "pr_auc": 0.011,
+      "roc_auc": 0.6314,
+      "false_positive_rate": 0.1096,
       "confusion_matrix": {
-        "TN": 27,
-        "FP": 0,
-        "FN": 0,
-        "TP": 3
+        "TN": 246007,
+        "FP": 30295,
+        "FN": 1328,
+        "TP": 429
       },
-      "contamination": 0.133
+      "contamination": 0.05
     }
   }
 }

@@ -30,11 +30,12 @@ def get_dashboard_summary(
 )
 def search_transactions(
     response: Response,
-    bank_id: Optional[str] = Query(None, description="Bank filter: Bank A, Bank B, Bank C, or ALL"),
+    bank_id: Optional[str] = Query(None, description="Bank filter: BANK_A..BANK_E or ALL"),
     risk_level: Optional[str] = Query(None, description="Risk filter: High, Low, or ALL"),
     min_amount: Optional[float] = Query(None, ge=0.0, description="Minimum transaction amount"),
     max_amount: Optional[float] = Query(None, ge=0.0, description="Maximum transaction amount"),
     search_query: Optional[str] = Query(None, description="Search term for Transaction ID, Account ID, or Customer ID"),
+    sort_by: str = Query("recent", description="Sort order: 'recent' or 'amount'"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -44,6 +45,7 @@ def search_transactions(
         min_amount=min_amount,
         max_amount=max_amount,
         search_query=search_query,
+        sort_by=sort_by,
         limit=limit,
         offset=offset,
     )
@@ -65,3 +67,11 @@ def search_transactions(
 )
 def get_trends():
     return dashboard_service.get_time_series_trends()
+
+
+@router.get(
+    "/analytics",
+    summary="Get real FIH26 fraud topology and turnaround velocity metrics",
+)
+def get_analytics_metrics():
+    return dashboard_service.get_pattern_and_velocity_analytics()

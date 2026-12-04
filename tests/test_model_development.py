@@ -18,8 +18,10 @@ from src.models.predict import RiskPredictor
 
 
 @pytest.fixture
-def sample_ml_data():
-    """Generates synthetic features dataset with ground-truth mule rings."""
+def sample_ml_data(tmp_path, monkeypatch):
+    """Generates synthetic features dataset with ground-truth mule rings in isolated tmp dirs."""
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "models")
+    monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     sim = UPISimulator(seed=42)
     accounts, transactions, rings, _ = sim.generate_all(num_accounts=120, num_rings=5)
 

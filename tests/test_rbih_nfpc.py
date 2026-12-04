@@ -14,13 +14,14 @@ from src.data_sources.rbih_nfpc_loader import RBIHNFPCDataLoader
 from src.data_sources.manager import MultiSourceDataManager
 
 
-def test_rbih_nfpc_sample_generation():
-    """Verifies that synthetic RBIH NFPC benchmark conforms to the competition schema."""
-    loader = RBIHNFPCDataLoader()
+def test_rbih_nfpc_sample_generation(tmp_path):
+    """Verifies that RBIH NFPC schema loader conforms to schema in an isolated temp dir."""
+    loader = RBIHNFPCDataLoader(data_dir=tmp_path)
     acc_df, tx_df, lbl_df, cust_df = loader.generate_rbih_nfpc_sample(
         num_accounts=100,
         num_transactions=500,
         mule_ratio=0.10,
+        save_files=False,
     )
 
     # Accounts Table Schema
@@ -52,13 +53,14 @@ def test_rbih_nfpc_sample_generation():
     assert "pan_available" in cust_df.columns
 
 
-def test_rbih_conversion_to_ringtrace_standard():
+def test_rbih_conversion_to_ringtrace_standard(tmp_path):
     """Verifies standard 4-bank transformation from RBIH NFPC schema."""
-    loader = RBIHNFPCDataLoader()
+    loader = RBIHNFPCDataLoader(data_dir=tmp_path)
     acc_df, tx_df, lbl_df, _ = loader.generate_rbih_nfpc_sample(
         num_accounts=60,
         num_transactions=300,
         mule_ratio=0.15,
+        save_files=False,
     )
 
     std_acc, std_tx, std_rings = loader.convert_to_ringtrace_standard(acc_df, tx_df, lbl_df)
@@ -88,9 +90,13 @@ def test_rbih_conversion_to_ringtrace_standard():
     assert "member_accounts" in std_rings.columns
 
 
-def test_multisource_data_manager_rbih():
-    """Verifies that MultiSourceDataManager includes and standardizes RBIH NFPC Phase 2."""
+def test_multisource_data_manager_rbih(tmp_path):
+    """Verifies that MultiSourceDataManager includes and standardizes RBIH NFPC files from disk."""
+    test_loader = RBIHNFPCDataLoader(data_dir=tmp_path)
+    test_loader.generate_rbih_nfpc_sample(num_accounts=60, num_transactions=300, mule_ratio=0.12, save_files=True)
+
     manager = MultiSourceDataManager()
+    manager.rbih_loader = test_loader
     assert "RBIH_NFPC_PHASE_2" in manager.DATA_SOURCES
 
     summary_df = manager.get_source_comparison_summary()

@@ -4,6 +4,7 @@ Unit tests for Machine Learning Pipeline, Group-Aware Split, and Evaluation.
 
 import pytest
 import pandas as pd
+import config
 from src.simulator.generator import UPISimulator
 from src.graph.builder import TransactionGraphBuilder
 from src.graph.features import GraphFeatureEngine
@@ -12,7 +13,9 @@ from src.models.evaluate import SystemEvaluator
 
 
 @pytest.fixture
-def trained_pipeline():
+def trained_pipeline(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "models")
+    monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
     sim = UPISimulator(seed=42)
     accs, txs, rings, _ = sim.generate_all(num_accounts=120, num_rings=5)
 

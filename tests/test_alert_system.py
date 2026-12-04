@@ -162,15 +162,18 @@ def test_multi_bank_notification_dispatch(alert_engine_instance):
     assert len(email_dispatches) == 1
     email = email_dispatches[0]
 
-    assert email["recipient"] == "fraud-monitoring@bank-b.in"
+    assert email["recipient"] == "fraud-monitoring@meridianbank.in"
     assert "HIGH RISK" in email["subject"]
     assert "₹85,000" in email["body"]
     assert "96%" in email["body"]
     assert "Suspicious transaction detected" in email["body"]
 
 
-def test_fastapi_alert_endpoints():
+def test_fastapi_alert_endpoints(tmp_path, monkeypatch):
     """Verifies FastAPI REST API endpoints for alert generation, query, and status update."""
+    import src.alerts.api as alerts_api_mod
+    isolated_db = DatabaseManager(db_url=f"sqlite:///{tmp_path / 'api_alerts.db'}")
+    monkeypatch.setattr(alerts_api_mod.alert_engine, "db", isolated_db)
     client = TestClient(app)
     import time
     test_tx_id = f"TX_API_{int(time.time() * 1000)}"

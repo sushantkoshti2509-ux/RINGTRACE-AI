@@ -104,10 +104,12 @@ class RBIHNFPCDataLoader:
         num_accounts: int = 1200,
         num_transactions: int = 15000,
         mule_ratio: float = 0.08,
+        allow_synthetic_fallback: bool = False,
     ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """
-        Loads local Parquet/CSV files if present; otherwise generates an authentic
-        schema-faithful benchmark sample and saves it to data/benchmarks/rbih_nfpc/.
+        Loads real local Parquet/CSV files from `self.data_dir` or `data/rbih_real`.
+        Refuses to synthesize fake sample data unless `allow_synthetic_fallback=True`
+        is passed explicitly (for isolated unit tests only).
         """
         local_files = self.find_local_dataset()
         if (
@@ -115,7 +117,7 @@ class RBIHNFPCDataLoader:
             and local_files["transactions"] is not None
             and local_files["train_labels"] is not None
         ):
-            print(f"Loading local RBIH NFPC dataset from {local_files['accounts'].parent}...")
+            print(f"Loading local RBIH dataset from {local_files['accounts'].parent}...")
             acc_path = local_files["accounts"]
             tx_path = local_files["transactions"]
             lbl_path = local_files["train_labels"]
@@ -130,12 +132,17 @@ class RBIHNFPCDataLoader:
 
             return accounts_df, transactions_df, train_labels_df, customers_df
 
-        # If not yet downloaded, generate synthetic benchmark sample matching exact schema
-        print("Local RBIH Parquet files not found. Synthesizing official RBIH NFPC Phase 2 benchmark sample...")
+        if not allow_synthetic_fallback:
+            raise FileNotFoundError(
+                f"Real RBIH dataset files were not found in {self.data_dir}. "
+                "Synthetic sample generation is disabled for model training; provide real FIH26 files in data/rbih_real/."
+            )
+
         return self.generate_rbih_nfpc_sample(
             num_accounts=num_accounts,
             num_transactions=num_transactions,
             mule_ratio=mule_ratio,
+            save_files=False,
         )
 
     def generate_rbih_nfpc_sample(
@@ -143,6 +150,7 @@ class RBIHNFPCDataLoader:
         num_accounts: int = 1200,
         num_transactions: int = 15000,
         mule_ratio: float = 0.08,
+        save_files: bool = False,
     ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """
         Generates schema-compliant tables adhering 100% to RBIH NFPC Phase 2 specifications.
@@ -308,11 +316,13 @@ class RBIHNFPCDataLoader:
 
         transactions_df = pd.DataFrame(transactions_list)
 
-        # Save files in data/benchmarks/rbih_nfpc/
-        accounts_df.to_parquet(BENCHMARK_RBIH_DIR / "accounts.parquet", index=False)
-        train_labels_df.to_parquet(BENCHMARK_RBIH_DIR / "train_labels.parquet", index=False)
-        transactions_df.to_parquet(BENCHMARK_RBIH_DIR / "transactions.parquet", index=False)
-        customers_df.to_parquet(BENCHMARK_RBIH_DIR / "customers.parquet", index=False)
+        if save_files:
+            out_dir = Path(self.data_dir)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            accounts_df.to_parquet(out_dir / "accounts.parquet", index=False)
+            train_labels_df.to_parquet(out_dir / "train_labels.parquet", index=False)
+            transactions_df.to_parquet(out_dir / "transactions.parquet", index=False)
+            customers_df.to_parquet(out_dir / "customers.parquet", index=False)
 
         return accounts_df, transactions_df, train_labels_df, customers_df
 

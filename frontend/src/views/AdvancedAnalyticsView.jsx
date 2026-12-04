@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../api';
+import { formatBankName, getBankInfo } from '../constants/banks';
 import {
   Building2,
   Layers,
@@ -10,8 +11,7 @@ import {
 } from 'lucide-react';
 
 function formatBank(bank) {
-  if (!bank) return 'Bank';
-  return bank.replace(/BANK_/gi, 'Bank ').replace(/_/g, ' ');
+  return formatBankName(bank);
 }
 
 export default function AdvancedAnalyticsView() {
@@ -19,28 +19,38 @@ export default function AdvancedAnalyticsView() {
   const [topologyDistribution, setTopologyDistribution] = useState([]);
   const [velocityHistogram, setVelocityHistogram] = useState([]);
   const [crossBankFlows, setCrossBankFlows] = useState([]);
-  const [totalAccounts, setTotalAccounts] = useState(1200);
+  const [totalTransactions, setTotalTransactions] = useState(0);
+  const [totalSuspicious, setTotalSuspicious] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchAnalytics = async (bypassCache = false) => {
     setIsLoading(true);
     try {
       const opts = bypassCache ? { noCache: true } : {};
-      const [sumRes, flowsRes] = await Promise.all([
+      const [sumRes, flowsRes, analyticsRes] = await Promise.all([
         apiFetch('/api/v1/dashboard/summary?mode=federated', opts),
         apiFetch('/api/v1/cross-bank-flows', opts),
+        apiFetch('/api/v1/dashboard/analytics', opts),
       ]);
 
       if (sumRes.ok) {
         const data = await sumRes.json();
         const banks = data.bank_wise_monitoring || data.bank_wise_breakdown || [];
         setBankMetrics(banks);
+        setTotalTransactions(Number(data.total_transactions || 0));
+        setTotalSuspicious(Number(data.suspicious_transactions || 0));
       }
 
       if (flowsRes.ok) {
         const data = await flowsRes.json();
         const rawFlows = Array.isArray(data.flows) ? data.flows : [];
         setCrossBankFlows(rawFlows);
+      }
+
+      if (analyticsRes.ok) {
+        const aData = await analyticsRes.json();
+        setTopologyDistribution(Array.isArray(aData.topology_distribution) ? aData.topology_distribution : []);
+        setVelocityHistogram(Array.isArray(aData.velocity_histogram) ? aData.velocity_histogram : []);
       }
     } catch (err) {
       console.error('Failed to fetch analytics:', err);
@@ -51,20 +61,6 @@ export default function AdvancedAnalyticsView() {
 
   useEffect(() => {
     fetchAnalytics(false);
-    setTopologyDistribution([
-      { topology: 'Circular Money Loops', count: 18, share_pct: 54.5, color: '#ef4444' },
-      { topology: 'Split Payouts (One-to-Many)', count: 7, share_pct: 21.2, color: '#f59e0b' },
-      { topology: 'Split Deposits (Many-to-One)', count: 5, share_pct: 15.2, color: '#a855f7' },
-      { topology: 'Multi-Hop Forward Chains', count: 3, share_pct: 9.1, color: '#06b6d4' },
-    ]);
-
-    setVelocityHistogram([
-      { bin: 'Under 10 sec', count: 1420, description: 'Automated rapid forwarding' },
-      { bin: '10 sec – 1 min', count: 864, description: 'Fast coordinated handoffs' },
-      { bin: '1 – 5 min', count: 512, description: 'Cross-bank relay transfers' },
-      { bin: '5 – 30 min', count: 210, description: 'Delayed secondary hops' },
-      { bin: 'Over 30 min', count: 85, description: 'Final cash-out withdrawals' },
-    ]);
   }, []);
 
   return (
@@ -72,7 +68,7 @@ export default function AdvancedAnalyticsView() {
       {/* Top Action Row */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-slate-600">
-          Summary across 4 banks · {totalAccounts.toLocaleString()} monitored accounts · 33 detected groups
+          Summary across {bankMetrics.length || 5} FIH26 banks · {totalTransactions.toLocaleString()} transactions · {totalSuspicious.toLocaleString()} flagged transfers
         </span>
         <button
           onClick={() => fetchAnalytics(true)}
@@ -183,7 +179,7 @@ export default function AdvancedAnalyticsView() {
                 </div>
                 <div className="text-right">
                   <span className="font-mono text-blue-700 font-bold text-sm">{v.count}</span>
-                  <span className="text-[11px] text-slate-500 block">transfers</span>
+                  <span className="text-[11px] text-slate-500 block">accounts</span>
                 </div>
               </div>
             ))}

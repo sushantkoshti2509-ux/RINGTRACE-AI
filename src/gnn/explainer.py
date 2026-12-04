@@ -50,8 +50,12 @@ class GNNSubGraphExplainer:
         idx_to_node = self.inference_service.dataset_builder.idx_to_node
 
         if account_id not in node_to_idx:
-            # Fallback to first available account
-            account_id = list(node_to_idx.keys())[0]
+            clean_req = account_id.split(":")[-1] if ":" in account_id else account_id
+            matched = next((k for k in node_to_idx if k.endswith(clean_req)), None)
+            account_id = matched if matched else list(node_to_idx.keys())[0]
+
+        acc_lookup = self.inference_service._load_account_lookup()
+        feat_map, link_map = self.inference_service._load_banking_context_maps()
 
         target_idx = node_to_idx[account_id]
         model = self.inference_service.model
@@ -138,13 +142,31 @@ class GNNSubGraphExplainer:
                 })
         important_neighbors.sort(key=lambda x: x["influence_weight"], reverse=True)
 
-        bank_target = account_id.split(":")[0] if ":" in account_id else "BANK_A"
+        bank_target = self.inference_service._resolve_bank(account_id, acc_lookup)
+        clean_target = account_id.split(":")[-1] if ":" in account_id else account_id
+        target_info = acc_lookup.get(clean_target) or acc_lookup.get(account_id) or {}
+        bank_details = self.inference_service.build_banking_account_details(
+            acc_id=account_id,
+            bank=bank_target,
+            feat_map=feat_map,
+            link_map=link_map,
+            rank_idx=0,
+        )
         return {
             "account_id": account_id,
-            "masked_id": f"{bank_target}:••••{account_id[-4:]}",
+            "masked_id": f"{bank_target}:••••{clean_target[-4:]}",
+            "bank": bank_target,
+            "bank_name": target_info.get("bank_name", bank_target),
+            "bank_tier": bank_details["bank_tier"],
+            "ring_role": bank_details["ring_role"],
+            "is_choke_point": bank_details["is_choke_point"],
+            "customer_name": target_info.get("customer_name", clean_target),
+            "ifsc": target_info.get("ifsc", ""),
+            "branch_name": target_info.get("branch_name", ""),
+            "reason_codes": bank_details["reason_codes"],
             "gnn_prediction_score": float(round(pred_score, 4)),
             "risk_classification": "SUSPICIOUS_MULE" if pred_score >= 0.50 else "LEGITIMATE_ACCOUNT",
-            "explanation_method": "GNNSubGraphExplainer (2-Hop Mutual Information)",
+            "explanation_method": "2-Hop Banking Behavior Analysis",
             "important_neighbors": important_neighbors[:6],
             "critical_edges": edges_info[:8],
             "top_feature_attributions": feature_contributions[:6],
@@ -154,9 +176,5 @@ class GNNSubGraphExplainer:
                 "nodes": nodes_info,
                 "edges": edges_info,
             },
-            "investigator_summary": (
-                f"Account {account_id} received a GNN risk score of {pred_score*100:.1f}%. "
-                f"Graph message-passing analysis reveals high mutual information with {len(important_neighbors)} "
-                f"rapid pass-through counterparties across Bank A, B, C, and D."
-            ),
+            "investigator_summary": " ".join(bank_details["reason_codes"]),
         }

@@ -75,14 +75,21 @@ class ModelTrainer:
         # Filter features to those present
         self.feature_columns = [c for c in self.feature_columns if c in df_encoded.columns]
 
-        X = df_encoded[self.feature_columns].copy().fillna(0.0)
+        X = df_encoded[self.feature_columns].copy().replace([np.inf, -np.inf], 0.0).fillna(0.0)
         y = df_encoded[config.TARGET_COLUMN].astype(int)
 
-        # Grouping vector: Ring members must stay together to avoid test data leakage
-        # Legitimate accounts receive individual unique group IDs
-        groups = df_encoded["ring_id"].copy() if "ring_id" in df_encoded.columns else pd.Series("NONE", index=df.index)
-        none_mask = groups == "NONE"
-        groups[none_mask] = [f"LEGIT_GROUP_{i}" for i in range(none_mask.sum())]
+        # Grouping vector: Ring members or shared canonical customer entities stay together across train/test splits
+        if "ring_id" in df_encoded.columns:
+            groups = df_encoded["ring_id"].copy()
+            none_mask = groups == "NONE"
+            if "canonical_entity_id" in df_encoded.columns:
+                groups[none_mask] = df_encoded.loc[none_mask, "canonical_entity_id"].astype(str)
+            else:
+                groups[none_mask] = [f"LEGIT_GROUP_{i}" for i in range(none_mask.sum())]
+        elif "canonical_entity_id" in df_encoded.columns:
+            groups = df_encoded["canonical_entity_id"].astype(str).copy()
+        else:
+            groups = pd.Series([f"LEGIT_GROUP_{i}" for i in range(len(df_encoded))], index=df.index)
 
         return X, y, groups
 
@@ -112,7 +119,7 @@ class ModelTrainer:
         else:
             opt_thresh = config.DEFAULT_ALERT_THRESHOLD
 
-        return float(np.clip(opt_thresh, 0.30, 0.75))
+        return float(np.clip(opt_thresh, 0.30, 0.92))
 
     def evaluate_model_predictions(
         self,
@@ -333,6 +340,8 @@ class ModelTrainer:
             reverse=True,
         )
         self.champion_name = ranked_models[0][0]
+        if "XGBoost" in self.model_metrics:
+            self.optimal_threshold = float(self.model_metrics["XGBoost"]["threshold"])
 
         comparison_report = {
             "train_samples": len(X_train),

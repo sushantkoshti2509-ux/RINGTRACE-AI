@@ -118,8 +118,10 @@ def test_unified_four_bank_ecosystem_topology(interception_engine):
     assert G.number_of_nodes() > 20
     assert G.number_of_edges() > 20
 
+    import config
     banks_in_graph = {G.nodes[n].get("bank_id") for n in G.nodes()}
-    assert banks_in_graph == {"BANK_A", "BANK_B", "BANK_C", "BANK_D"}
+    assert banks_in_graph.issubset(set(config.SIMULATED_BANKS))
+    assert len(banks_in_graph) >= 4
 
     # Verify presence of cross-bank edges connecting banks
     cross_bank_edges = [(u, v) for u, v, d in G.edges(data=True) if d.get("is_cross_bank")]
@@ -134,6 +136,6 @@ def test_unified_four_bank_ecosystem_topology(interception_engine):
     # 2. REST API endpoint output
     resp = get_unified_ecosystem()
     assert resp["is_unified"] is True
-    assert set(resp["banks_involved"]) == {"BANK_A", "BANK_B", "BANK_C", "BANK_D"}
+    assert set(resp["banks_involved"]) == set(config.SIMULATED_BANKS)
     assert len(resp["nodes"]) >= 4
     assert len(resp["edges"]) >= 4

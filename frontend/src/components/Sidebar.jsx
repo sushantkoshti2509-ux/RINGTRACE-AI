@@ -4,7 +4,6 @@ import {
   LayoutGrid,
   Users,
   ShieldAlert,
-  Bell,
   FolderOpen,
   BarChart2,
 } from 'lucide-react';
@@ -14,7 +13,6 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
     { id: 'gnn', label: 'Flagged Accounts', icon: Users },
     { id: 'interception', label: 'Hold Tester', icon: ShieldAlert },
-    { id: 'alerts', label: 'Alerts', icon: Bell },
     { id: 'cases', label: 'Case Files', icon: FolderOpen },
     { id: 'analytics', label: 'Analytics', icon: BarChart2 },
   ];
@@ -62,7 +60,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       <div className="p-4 border-t border-slate-100 text-xs text-slate-500 bg-slate-50/60">
         <div className="flex items-center gap-2 font-medium text-slate-700">
           <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>4 Banks Connected</span>
+          <span>5 FIH26 Banks Connected</span>
         </div>
       </div>
     </aside>

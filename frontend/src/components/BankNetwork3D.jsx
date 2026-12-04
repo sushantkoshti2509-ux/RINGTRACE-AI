@@ -1,42 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RotateCw, Pause, Play, ZoomIn, ZoomOut, RefreshCw } from 'lucide-react';
+import { FIH26_BANKS, BANK_IDS, normalizeBankKey } from '../constants/banks';
 
-const BANK_META = {
-  BANK_A: { label: 'Bank A', sub: 'Retail', colorHex: 0x06b6d4, pillClass: 'border-cyan-400 text-cyan-900 bg-white/95', dotClass: 'bg-cyan-500' },
-  BANK_B: { label: 'Bank B', sub: 'Business', colorHex: 0x10b981, pillClass: 'border-emerald-400 text-emerald-900 bg-white/95', dotClass: 'bg-emerald-500' },
-  BANK_C: { label: 'Bank C', sub: 'Co-op', colorHex: 0x8b5cf6, pillClass: 'border-purple-400 text-purple-900 bg-white/95', dotClass: 'bg-purple-500' },
-  BANK_D: { label: 'Bank D', sub: 'Remittance', colorHex: 0xf59e0b, pillClass: 'border-amber-400 text-amber-900 bg-white/95', dotClass: 'bg-amber-500' },
+const BANK_ANCHORS = {
+  BANK_A: { cx: 0, cz: -14 },
+  BANK_B: { cx: 13.3, cz: -4.3 },
+  BANK_C: { cx: 8.2, cz: 11.3 },
+  BANK_D: { cx: -8.2, cz: 11.3 },
+  BANK_E: { cx: -13.3, cz: -4.3 },
 };
 
 function getBankKey(node) {
-  const raw = (node.bank || node.id || '').toUpperCase();
-  if (raw.includes('_B') || raw.includes(':B') || raw.includes('BANK B')) return 'BANK_B';
-  if (raw.includes('_C') || raw.includes(':C') || raw.includes('BANK C')) return 'BANK_C';
-  if (raw.includes('_D') || raw.includes(':D') || raw.includes('BANK D')) return 'BANK_D';
-  return 'BANK_A';
+  return normalizeBankKey(node?.bank || node?.bank_id || node?.id);
 }
 
 function get3DCoordinates(nodes) {
-  const buckets = { BANK_A: [], BANK_B: [], BANK_C: [], BANK_D: [] };
+  const buckets = { BANK_A: [], BANK_B: [], BANK_C: [], BANK_D: [], BANK_E: [] };
   nodes.forEach((n) => buckets[getBankKey(n)].push(n));
 
-  const anchors = {
-    BANK_A: { cx: -11, cz: -8 },
-    BANK_B: { cx: 11, cz: -8 },
-    BANK_C: { cx: 11, cz: 8 },
-    BANK_D: { cx: -11, cz: 8 },
-  };
-
   const posMap = {};
-  Object.entries(buckets).forEach(([bKey, list]) => {
-    const base = anchors[bKey];
+  BANK_IDS.forEach((bKey) => {
+    const list = buckets[bKey] || [];
+    const base = BANK_ANCHORS[bKey];
     list.forEach((n, idx) => {
-      const offset = (idx - (list.length - 1) / 2) * 5.2;
+      const angle = (idx / Math.max(1, list.length)) * Math.PI * 2;
+      const radius = list.length > 1 ? 2.8 : 0;
       posMap[n.id] = new THREE.Vector3(
-        base.cx + (bKey === 'BANK_A' || bKey === 'BANK_D' ? -offset * 0.35 : offset * 0.35),
-        1.6 + (idx % 2 === 0 ? 1.2 : -0.2),
-        base.cz + offset * 0.85
+        base.cx + Math.cos(angle) * radius,
+        1.7 + (idx % 2 === 0 ? 1.1 : -0.1),
+        base.cz + Math.sin(angle) * radius
       );
     });
   });
@@ -152,13 +145,13 @@ export default function BankNetwork3D({
     hubGroup.add(hubRing);
     scene.add(hubGroup);
 
-    // Build 4 bank zone floor plates
-    const zonePlates = [
-      { key: 'BANK_A', x: -11, z: -8, color: 0x06b6d4 },
-      { key: 'BANK_B', x: 11, z: -8, color: 0x10b981 },
-      { key: 'BANK_C', x: 11, z: 8, color: 0x8b5cf6 },
-      { key: 'BANK_D', x: -11, z: 8, color: 0xf59e0b },
-    ];
+    // Build 5 FIH26 bank zone floor plates in Pentagon Ecosystem
+    const zonePlates = BANK_IDS.map((k) => ({
+      key: k,
+      x: BANK_ANCHORS[k].cx,
+      z: BANK_ANCHORS[k].cz,
+      color: FIH26_BANKS[k].colorHex,
+    }));
     zonePlates.forEach((zp) => {
       const plate = new THREE.Mesh(
         new THREE.CylinderGeometry(5.8, 6.0, 0.16, 40),
@@ -187,7 +180,7 @@ export default function BankNetwork3D({
 
     nodes.forEach((node, idx) => {
       const bKey = getBankKey(node);
-      const meta = BANK_META[bKey];
+      const meta = FIH26_BANKS[bKey] || FIH26_BANKS.BANK_A;
       const vec = posMap[node.id] || new THREE.Vector3(0, 1.5, 0);
 
       const group = new THREE.Group();
@@ -432,7 +425,7 @@ export default function BankNetwork3D({
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {nodes.map((node) => {
           const bKey = getBankKey(node);
-          const meta = BANK_META[bKey];
+          const meta = FIH26_BANKS[bKey] || FIH26_BANKS.BANK_A;
           const isSel = node.id === selectedNodeId;
           return (
             <button
@@ -447,9 +440,9 @@ export default function BankNetwork3D({
               }`}
             >
               <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} />
-              <span className="font-mono font-extrabold">{node.account_code || node.id}</span>
-              <span className="text-[10px] font-semibold text-slate-500">
-                ₹{Math.round((node.outbound_volume || 0) / 1000)}k
+              <span className="font-semibold truncate max-w-[110px]">{node.customer_name || node.account_code || node.id}</span>
+              <span className="text-[10px] font-mono text-slate-500">
+                {meta.code} · ₹{Math.round((node.outbound_volume || 0) / 1000)}k
               </span>
             </button>
           );

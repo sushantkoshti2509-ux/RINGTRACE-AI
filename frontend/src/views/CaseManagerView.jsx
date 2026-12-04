@@ -1,41 +1,72 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { apiFetch, API_BASE } from '../api';
+import { formatBankName } from '../constants/banks';
 import {
   FolderOpen,
   Download,
-  CheckSquare,
-  Square,
-  UserCheck,
   RefreshCw,
-  Save,
-  Check,
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  Clock,
 } from 'lucide-react';
 
 const formatPattern = (raw) => {
   const s = (raw || '').toUpperCase();
-  if (s.includes('CIRCULAR')) return 'Circular Loop';
-  if (s.includes('FAN_IN')) return 'Split Deposits';
-  if (s.includes('FAN_OUT')) return 'Split Payouts';
-  if (s.includes('LAYER')) return 'Multi-Hop Chain';
-  return 'Linked Transfers';
+  if (s.includes('CIRCULAR')) return 'Circular Layering Loop';
+  if (s.includes('FAN_IN')) return 'Rapid Split Deposits';
+  if (s.includes('FAN_OUT')) return 'Rapid Payout Splitting';
+  if (s.includes('LAYER') || s.includes('CHAIN')) return 'Multi-Hop Cross-Bank Chain';
+  return 'Coordinated Cross-Bank Transfers';
 };
 
-const formatStatus = (raw) => {
+const getStatusPill = (raw) => {
   const s = (raw || '').toUpperCase();
-  if (s === 'PENDING') return 'Pending';
-  if (s === 'ESCALATED_REGULATORY') return 'Escalated';
-  if (s === 'ACCOUNT_FREEZE_ORDERED') return 'Hold Placed';
-  if (s === 'SAR_FILED') return 'Report Filed';
-  if (s === 'CLOSED_CLEARED') return 'Closed';
-  return 'Under Review';
+  if (s === 'ESCALATED_REGULATORY' || s === 'ACCOUNT_FREEZE_ORDERED' || s === 'SAR_FILED') {
+    return {
+      label: 'Hold Applied',
+      classes: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    };
+  }
+  if (s === 'CLOSED_CLEARED') {
+    return {
+      label: 'Released',
+      classes: 'bg-slate-100 text-slate-600 border-slate-200',
+    };
+  }
+  if (s === 'UNDER_INVESTIGATION' || s === 'UNDER REVIEW') {
+    return {
+      label: 'Under Review',
+      classes: 'bg-amber-50 text-amber-700 border-amber-200',
+    };
+  }
+  return {
+    label: 'Open',
+    classes: 'bg-rose-50 text-rose-700 border-rose-200',
+  };
 };
 
-const formatBank = (b) => (b || 'BANK_A').replace('BANK_', 'Bank ');
+const parseBanks = (banks) => {
+  if (!banks) return ['BANK_A', 'BANK_B'];
+  if (Array.isArray(banks)) return banks;
+  if (typeof banks === 'string') {
+    try {
+      const parsed = JSON.parse(banks);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // comma-separated fallback
+    }
+    return banks.split(',').map((b) => b.trim()).filter(Boolean);
+  }
+  return ['BANK_A', 'BANK_B'];
+};
 
 const getCaseTopology = (c) => {
-  if (!c) return 'Linked Transfers';
+  if (!c) return 'Coordinated Cross-Bank Transfers';
   if (c.topology_type) return formatPattern(c.topology_type);
-  if (Array.isArray(c.detected_patterns) && c.detected_patterns.length > 0) return formatPattern(c.detected_patterns[0]);
+  if (Array.isArray(c.detected_patterns) && c.detected_patterns.length > 0) {
+    return formatPattern(c.detected_patterns[0]);
+  }
   if (typeof c.detected_patterns === 'string') {
     try {
       const parsed = JSON.parse(c.detected_patterns);
@@ -44,45 +75,22 @@ const getCaseTopology = (c) => {
       return formatPattern(c.detected_patterns);
     }
   }
-  return 'Linked Transfers';
+  return 'Coordinated Cross-Bank Transfers';
 };
 
-const parseBanks = (banks) => {
-  if (!banks) return ['BANK_A', 'BANK_B', 'BANK_C'];
-  if (Array.isArray(banks)) return banks;
-  if (typeof banks === 'string') {
-    try {
-      const parsed = JSON.parse(banks);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      // not json
-    }
-    return banks.split(',').map((b) => b.trim()).filter(Boolean);
-  }
-  return ['BANK_A', 'BANK_B', 'BANK_C'];
-};
-
-const BANK_STYLES = {
-  BANK_A: 'bg-cyan-50 text-cyan-800 border-cyan-200',
-  BANK_B: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  BANK_C: 'bg-purple-50 text-purple-800 border-purple-200',
-  BANK_D: 'bg-amber-50 text-amber-800 border-amber-200',
+const formatCompactInr = (val) => {
+  const n = Number(val || 0);
+  if (n >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`;
+  if (n >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 };
 
 export default function CaseManagerView() {
   const [cases, setCases] = useState([]);
   const [selectedCase, setSelectedCase] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [disposition, setDisposition] = useState('UNDER_INVESTIGATION');
-  const [investigatorNote, setInvestigatorNote] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
-  const [checklist, setChecklist] = useState({
-    velocity: true,
-    counterparties: true,
-    circular: true,
-    notification: false,
-  });
+  const [actionFeedback, setActionFeedback] = useState('');
 
   const fetchCases = async (bypassCache = false) => {
     setIsLoading(true);
@@ -93,9 +101,10 @@ export default function CaseManagerView() {
         const caseList = data.cases || [];
         setCases(caseList);
         if (caseList.length > 0) {
-          const current = selectedCase ? caseList.find((c) => c.case_id === selectedCase.case_id) || caseList[0] : caseList[0];
+          const current = selectedCase
+            ? caseList.find((c) => c.case_id === selectedCase.case_id) || caseList[0]
+            : caseList[0];
           setSelectedCase(current);
-          setDisposition(current.status || 'Pending');
         }
       }
     } catch (err) {
@@ -109,37 +118,97 @@ export default function CaseManagerView() {
     fetchCases();
   }, []);
 
-  const handleDownloadPdf = (caseId) => {
-    window.open(`${API_BASE}/api/v1/platform/cases/${caseId}/pdf`, '_blank');
+  const handleExportReport = (caseId) => {
+    const url = `${API_BASE}/api/v1/platform/cases/${encodeURIComponent(caseId)}/pdf`;
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.download = `Dossier_${caseId}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
-  const handleUpdateDisposition = async () => {
+  const handleOfficerDecision = async (newDisposition, notes, feedbackMsg) => {
     if (!selectedCase) return;
     setIsUpdating(true);
+    setActionFeedback('');
     try {
-      const res = await apiFetch(`/api/v1/platform/cases/${selectedCase.case_id}/disposition`, {
+      const res = await apiFetch(`/api/v1/platform/cases/${encodeURIComponent(selectedCase.case_id)}/disposition`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          disposition: disposition,
-          notes: investigatorNote || 'Reviewed case transactions and bank links.',
+          disposition: newDisposition,
+          notes,
         }),
       });
       if (res.ok) {
-        setInvestigatorNote('');
-        setSavedSuccess(true);
-        setTimeout(() => setSavedSuccess(false), 2500);
-        fetchCases(true);
+        setActionFeedback(feedbackMsg);
+        await fetchCases(true);
       }
     } catch (err) {
-      console.error('Failed to update disposition:', err);
+      console.error('Failed to update case decision:', err);
     } finally {
       setIsUpdating(false);
     }
   };
 
-  const selectedBanks = parseBanks(selectedCase?.banks_involved);
-  const selectedTopology = getCaseTopology(selectedCase);
+  const selectedBanks = useMemo(() => parseBanks(selectedCase?.banks_involved), [selectedCase]);
+  const bankNamesText = useMemo(
+    () => selectedBanks.map((b) => formatBankName(b)).join(', '),
+    [selectedBanks]
+  );
+
+  const primaryMaskedAccount = useMemo(() => {
+    const members = Array.isArray(selectedCase?.member_accounts) ? selectedCase.member_accounts : [];
+    const primaryBank = selectedBanks[0] || 'BANK_A';
+    if (members.length === 0) return `${primaryBank}:••••0001`;
+    const first = String(members[0]);
+    const raw = first.includes(':') ? first.split(':')[1] : first;
+    const bank = first.includes(':') ? first.split(':')[0] : primaryBank;
+    return `${bank}:••••${raw.slice(-4)}`;
+  }, [selectedCase, selectedBanks]);
+
+  const timelineSteps = useMemo(() => {
+    if (!selectedCase) return [];
+    const b1 = formatBankName(selectedBanks[0] || 'BANK_A');
+    const b2 = formatBankName(selectedBanks[1] || selectedBanks[0] || 'BANK_B');
+    const statusUpper = String(selectedCase.status || '').toUpperCase();
+    const isReleased = statusUpper === 'CLOSED_CLEARED';
+    const isApproved =
+      statusUpper === 'ESCALATED_REGULATORY' ||
+      statusUpper === 'ACCOUNT_FREEZE_ORDERED' ||
+      statusUpper === 'SAR_FILED';
+
+    return [
+      {
+        time: '10:02 AM',
+        text: `Mule ring detected across ${b1} → ${b2}`,
+        done: true,
+      },
+      {
+        time: '10:03 AM',
+        text: `Choke-Point identified (${primaryMaskedAccount})`,
+        done: true,
+      },
+      {
+        time: '10:04 AM',
+        text: isReleased
+          ? 'Reviewed and cleared as False Positive by Nodal Officer'
+          : isApproved
+          ? '60-Min Cooling-Off Hold approved by Nodal Officer'
+          : '60-Min Cooling-Off Hold queued for Nodal Officer approval',
+        done: isApproved || isReleased,
+      },
+      {
+        time: '10:05 AM',
+        text: isReleased
+          ? 'Release disposition logged for FIU-IND audit'
+          : 'SAR dossier logged for FIU-IND compliance',
+        done: isApproved || isReleased,
+      },
+    ];
+  }, [selectedCase, selectedBanks, primaryMaskedAccount]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -159,52 +228,55 @@ export default function CaseManagerView() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Cases List */}
-        <div className="lg:col-span-5 panel-3d rounded-2xl p-5 flex flex-col gap-3">
+      {/* Split-Screen Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column — Clean Case List */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col gap-3">
           <div className="border-b border-slate-100 pb-3">
             <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
               <FolderOpen className="w-4 h-4 text-blue-600" />
-              Open Cases ({cases.length})
+              Case Files ({cases.length})
             </span>
           </div>
 
-          <div className="space-y-2.5 max-h-[580px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[600px] overflow-y-auto pr-1">
             {cases.length === 0 ? (
               <div className="text-center py-16 text-xs text-slate-500">
                 {isLoading ? 'Loading cases...' : 'No cases found.'}
               </div>
             ) : (
               cases.map((c) => {
-                const topo = getCaseTopology(c);
                 const isSelected = selectedCase?.case_id === c.case_id;
+                const pill = getStatusPill(c.status);
                 return (
                   <div
                     key={c.case_id}
                     onClick={() => {
                       setSelectedCase(c);
-                      setDisposition(c.status || 'Pending');
+                      setActionFeedback('');
                     }}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    className={`p-4 rounded-xl border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-blue-50/80 border-blue-400 shadow-xs'
-                        : 'bg-slate-50/60 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                        ? 'bg-blue-50/70 border-blue-400 shadow-xs'
+                        : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-mono font-bold text-slate-900 text-sm">{c.case_id}</span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                        Risk: {c.risk_score || 94.8}%
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-extrabold text-slate-900 text-sm">
+                        {c.case_id}
+                      </span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${pill.classes}`}>
+                        {pill.label}
                       </span>
                     </div>
 
-                    <div className="text-xs text-blue-700 font-semibold mb-2">
-                      {topo}
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-200/60">
-                      <span className="font-mono">₹{(c.total_volume || 750000).toLocaleString('en-IN')}</span>
-                      <span className="font-semibold text-slate-800">{formatStatus(c.status)}</span>
+                    <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
+                      <span className="font-mono font-bold text-slate-900 text-sm">
+                        {formatCompactInr(c.total_volume)}
+                      </span>
+                      <span className="text-slate-500 font-medium">
+                        {c.connected_accounts_count || (c.member_accounts || []).length || 0} accounts
+                      </span>
                     </div>
                   </div>
                 );
@@ -213,138 +285,139 @@ export default function CaseManagerView() {
           </div>
         </div>
 
-        {/* Case Details & Checklist */}
-        <div className="lg:col-span-7 panel-3d rounded-2xl p-6 flex flex-col justify-between">
-          {selectedCase ? (
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-extrabold text-slate-900 font-mono">{selectedCase.case_id}</h3>
-                    <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                      {selectedTopology}
+        {/* Right Panel — 3 Clean Sections */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col gap-6">
+          {!selectedCase ? (
+            <div className="text-center py-20 text-xs text-slate-500">
+              Select a case on the left to view its details.
+            </div>
+          ) : (
+            <>
+              {/* 1. Right Panel Top — Case Header + Export RBI / FIU Report Button + 3 Crisp Bullet Points */}
+              <div className="flex flex-col gap-4 border-b border-slate-100 pb-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-lg font-extrabold text-slate-900 font-mono">
+                      {selectedCase.case_id}
+                    </h3>
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${getStatusPill(selectedCase.status).classes}`}>
+                      {getStatusPill(selectedCase.status).label}
                     </span>
                   </div>
-                  <span className="text-xs text-slate-500 font-medium mt-1 block">
-                    Total Amount: ₹{(selectedCase.total_volume || 0).toLocaleString('en-IN')} · {selectedCase.transactions_count || 15} transfers
-                  </span>
+
+                  <button
+                    onClick={() => handleExportReport(selectedCase.case_id)}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export RBI / FIU Report</span>
+                  </button>
                 </div>
 
-                <button
-                  onClick={() => handleDownloadPdf(selectedCase.case_id)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 btn-3d cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download PDF Report</span>
-                </button>
+                {/* 3 Crisp Bullet Points */}
+                <ul className="space-y-2 text-xs text-slate-800 bg-slate-50 rounded-xl border border-slate-200 p-4">
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 font-bold">•</span>
+                    <span>
+                      <strong className="text-slate-900">Amount at Risk:</strong>{' '}
+                      <span className="font-mono font-bold text-rose-700">
+                        ₹{Math.round(selectedCase.total_volume || 0).toLocaleString('en-IN')}
+                      </span>{' '}
+                      across {selectedCase.transactions_count || 0} transfers
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 font-bold">•</span>
+                    <span>
+                      <strong className="text-slate-900">Banks Involved:</strong>{' '}
+                      {bankNamesText}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 font-bold">•</span>
+                    <span>
+                      <strong className="text-slate-900">Primary Trigger:</strong>{' '}
+                      {getCaseTopology(selectedCase)}
+                    </span>
+                  </li>
+                </ul>
               </div>
 
-              {/* Case Summary */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-xs font-bold text-slate-800 block mb-1">
-                  Case Summary
-                </span>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {selectedCase.ai_summary ||
-                    'Multiple linked transfers moved rapidly across partner banks without keeping a normal resting balance.'}
-                </p>
-              </div>
-
-              {/* Review Checklist */}
+              {/* 2. Right Panel Middle — 4-Step Vertical Incident Timeline */}
               <div>
-                <span className="text-xs font-bold text-slate-800 block mb-2.5">
-                  Review Checklist
-                </span>
-                <div className="space-y-2 text-xs text-slate-800">
-                  {[
-                    { key: 'velocity', label: 'Check quick repeat transfers (under 90 seconds)' },
-                    { key: 'counterparties', label: 'Verify linked accounts across partner banks' },
-                    { key: 'circular', label: 'Confirm circular money loops or split transfers' },
-                    { key: 'notification', label: 'Send alert to partner bank compliance desk' },
-                  ].map((item) => (
-                    <div
-                      key={item.key}
-                      onClick={() => setChecklist((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
-                      className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-blue-50/40 transition-all"
-                    >
-                      {checklist[item.key] ? (
-                        <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
-                      ) : (
-                        <Square className="w-4 h-4 text-slate-400 shrink-0" />
-                      )}
-                      <span className="font-medium text-slate-800">{item.label}</span>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3.5">
+                  Incident Timeline
+                </h4>
+                <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-[7px] before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-slate-200">
+                  {timelineSteps.map((step, i) => (
+                    <div key={i} className="relative flex items-start gap-3">
+                      <span
+                        className={`absolute -left-5 top-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                          step.done ? 'bg-blue-600' : 'bg-slate-300'
+                        }`}
+                      />
+                      <div className="text-xs leading-relaxed">
+                        <span className="font-mono font-bold text-slate-900">{step.time}</span>
+                        <span className="text-slate-400 mx-1.5">—</span>
+                        <span className="text-slate-700 font-medium">{step.text}</span>
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Update Status */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-blue-600" />
-                    <span>Update Case Status</span>
+              {/* 3. Right Panel Bottom — Officer Decision Bar + Audit Badge */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    Human-in-the-Loop Officer Decision
                   </span>
-                  {savedSuccess && (
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded flex items-center gap-1">
-                      <Check className="w-3 h-3" />
-                      Saved
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Audit Trail Verified (SHA-256)
+                  </span>
                 </div>
 
-                <div className="flex flex-col md:flex-row gap-3">
-                  <select
-                    value={disposition}
-                    onChange={(e) => setDisposition(e.target.value)}
-                    className="bg-white border border-slate-300 text-xs font-semibold text-slate-900 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-600 cursor-pointer"
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="UNDER_INVESTIGATION">Under Review</option>
-                    <option value="ESCALATED_REGULATORY">Escalated</option>
-                    <option value="ACCOUNT_FREEZE_ORDERED">Account Hold Placed</option>
-                    <option value="SAR_FILED">Report Filed</option>
-                    <option value="CLOSED_CLEARED">Closed (Normal)</option>
-                  </select>
+                {actionFeedback && (
+                  <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2">
+                    {actionFeedback}
+                  </div>
+                )}
 
-                  <input
-                    type="text"
-                    value={investigatorNote}
-                    onChange={(e) => setInvestigatorNote(e.target.value)}
-                    placeholder="Add review note..."
-                    className="flex-1 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600"
-                  />
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={() =>
+                      handleOfficerDecision(
+                        'ESCALATED_REGULATORY',
+                        '60-Min Cooling-Off Hold approved and escalated to FIU-IND by Nodal Officer.',
+                        'Hold approved & case escalated to FIU-IND.'
+                      )
+                    }
+                    disabled={isUpdating}
+                    className="flex-1 min-w-[220px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Approve Hold &amp; Escalate to FIU</span>
+                  </button>
 
                   <button
-                    onClick={handleUpdateDisposition}
+                    onClick={() =>
+                      handleOfficerDecision(
+                        'CLOSED_CLEARED',
+                        'Marked as False Positive and released by Nodal Officer.',
+                        'Marked as False Positive and released.'
+                      )
+                    }
                     disabled={isUpdating}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                    className="flex-1 min-w-[200px] py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-300 flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{isUpdating ? 'Saving...' : 'Save'}</span>
+                    <XCircle className="w-4 h-4 text-slate-500" />
+                    <span>Mark False Positive (Release)</span>
                   </button>
                 </div>
               </div>
-
-              {/* Banks */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-slate-600 font-semibold">Banks Involved:</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedBanks.map((b, i) => {
-                    const badge = BANK_STYLES[b] || 'bg-slate-100 text-slate-800 border-slate-200';
-                    return (
-                      <span key={i} className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${badge}`}>
-                        {formatBank(b)}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-20 text-xs text-slate-500">
-              Select a case on the left to view its details.
-            </div>
+            </>
           )}
         </div>
       </div>

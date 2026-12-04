@@ -22,7 +22,7 @@ class CaseManager:
 
     DEFAULT_CHECKLIST = [
         {"id": "step_1", "task": "Verify transaction velocity and rapid pass-through ratios", "completed": False},
-        {"id": "step_2", "task": "Cross-reference counterparty accounts across Bank A, B, and C", "completed": False},
+        {"id": "step_2", "task": "Cross-reference counterparty accounts across Sahyadri National, Meridian, Unnati SFB, Deccan Co-op & Swift Payments Bank", "completed": False},
         {"id": "step_3", "task": "Examine nocturnal timestamps and high-value transfer bursts", "completed": False},
         {"id": "step_4", "task": "Check for circular transaction loops (layering evidence)", "completed": False},
         {"id": "step_5", "task": "Coordinate with counterparty bank compliance desks", "completed": False},

@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { apiFetch } from '../api';
+import React, { useMemo } from 'react';
 import {
   ReactFlow,
   Background,
@@ -7,170 +6,76 @@ import {
   MarkerType,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-
 import MuleNode from './MuleNode';
-import {
-  ShieldCheck,
-  ShieldAlert,
-  Sparkles,
-  Filter,
-  Layers,
-  Network,
-  Activity,
-  AlertTriangle,
-  Info,
-} from 'lucide-react';
+import { formatBankName } from '../constants/banks';
 
 const nodeTypes = {
   muleNode: MuleNode,
 };
 
-function getBankKey(node) {
-  const raw = (node.bank || node.id || '').toUpperCase();
-  if (raw.includes('_B') || raw.includes(':B') || raw.endsWith('BANK_B') || raw.includes('BANK B')) return 'BANK_B';
-  if (raw.includes('_C') || raw.includes(':C') || raw.endsWith('BANK_C') || raw.includes('BANK C')) return 'BANK_C';
-  if (raw.includes('_D') || raw.includes(':D') || raw.endsWith('BANK_D') || raw.includes('BANK D')) return 'BANK_D';
-  return 'BANK_A';
-}
-
-// 4-Bank Interconnected Layout Generator with balanced quadrant spacing & zero line-crossing
-function layoutEcosystemNodes(nodes, layoutMode = 'quadrant') {
-  if (layoutMode === 'flow') {
-    // Left-to-right pass-through pipeline across Bank A -> Bank B -> Bank C -> Bank D
-    const pos = {};
-    const bankOrder = ['BANK_A', 'BANK_B', 'BANK_C', 'BANK_D'];
-    const bankBuckets = { BANK_A: [], BANK_B: [], BANK_C: [], BANK_D: [] };
-    nodes.forEach((n) => {
-      const bKey = getBankKey(n);
-      bankBuckets[bKey].push(n);
-    });
-    bankOrder.forEach((bKey, colIdx) => {
-      bankBuckets[bKey].forEach((n, rowIdx) => {
-        pos[n.id] = {
-          x: 60 + colIdx * 270,
-          y: 100 + rowIdx * 170,
-        };
-      });
-    });
-    return pos;
-  }
-
-  // Unified 4-Quadrant Institutional Ecosystem:
-  // Bank A (Top-Left: 60, 70)       ────────►   Bank B (Top-Right: 680, 70)
-  //         ▲                                             │
-  //         │                                             ▼
-  // Bank D (Bottom-Left: 60, 390)    ◄────────   Bank C (Bottom-Right: 680, 390)
+// Stretch 6-10 nodes horizontally across the canvas from Left (Feeder) -> Middle (Choke-Point) -> Right (Downstream)
+function layoutLeftToRight(nodes) {
   const pos = {};
-  const buckets = { BANK_A: [], BANK_B: [], BANK_C: [], BANK_D: [] };
+  const tiers = {};
   nodes.forEach((n) => {
-    const bKey = getBankKey(n);
-    buckets[bKey].push(n);
+    const t = Number.isFinite(n.tier) ? n.tier : 0;
+    if (!tiers[t]) tiers[t] = [];
+    tiers[t].push(n);
   });
 
-  // Top-Left: Bank A (Retail Clearing Hub)
-  buckets.BANK_A.forEach((n, i) => {
-    pos[n.id] = { x: 60, y: 70 + i * 140 };
-  });
+  const sortedTiers = Object.keys(tiers)
+    .map(Number)
+    .sort((a, b) => a - b);
 
-  // Top-Right: Bank B (Corporate Treasury Core)
-  buckets.BANK_B.forEach((n, i) => {
-    pos[n.id] = { x: 680, y: 70 + i * 140 };
-  });
+  const colCount = Math.max(1, sortedTiers.length);
+  const colSpacing = colCount <= 2 ? 430 : colCount === 3 ? 340 : 275;
+  const canvasHeight = 400;
 
-  // Bottom-Right: Bank C (Regional Cooperative Society)
-  buckets.BANK_C.forEach((n, i) => {
-    pos[n.id] = { x: 680, y: 390 + i * 140 };
-  });
+  sortedTiers.forEach((tierKey, colIdx) => {
+    const group = tiers[tierKey];
+    const rowSpacing = group.length >= 4 ? 105 : 132;
+    const totalH = (group.length - 1) * rowSpacing;
+    const startY = Math.max(20, (canvasHeight - totalH) / 2 - 42);
 
-  // Bottom-Left: Bank D (Wealth & Remittance Gateway)
-  buckets.BANK_D.forEach((n, i) => {
-    pos[n.id] = { x: 60, y: 390 + i * 140 };
+    group.forEach((node, rowIdx) => {
+      pos[node.id] = {
+        x: 40 + colIdx * colSpacing,
+        y: startY + rowIdx * rowSpacing,
+      };
+    });
   });
 
   return pos;
 }
 
-const INITIAL_ECOSYSTEM_NODES = [
-  { id: 'BANK_A:A101', account_code: 'A101', label: 'A101 (Bank A)', masked_id: 'BANK_A:••••A101', bank: 'BANK_A', role: 'Laundering Originator & Return Node', pattern_type: 'CIRCULAR_LOOP', is_mule: 1, tier: 0, strategic_score: 0.142, outbound_volume: 50000.0 },
-  { id: 'BANK_A:A102', account_code: 'A102', label: 'A102 (Bank A)', masked_id: 'BANK_A:••••A102', bank: 'BANK_A', role: 'Dispersion Distributor Account', pattern_type: 'FAN_OUT_DISPERSION', is_mule: 1, tier: 0, strategic_score: 0.131, outbound_volume: 35000.0 },
-  { id: 'BANK_B:B205', account_code: 'B205', label: 'B205 (Bank B)', masked_id: 'BANK_B:••••B205', bank: 'BANK_B', role: 'Inter-Bank Transit Conduit', pattern_type: 'CIRCULAR_LOOP', is_mule: 1, tier: 1, strategic_score: 0.142, outbound_volume: 48000.0 },
-  { id: 'BANK_B:B201', account_code: 'B201', label: 'B201 (Bank B)', masked_id: 'BANK_B:••••B201', bank: 'BANK_B', role: 'Smurfing Feeder Account', pattern_type: 'FAN_IN_SMURFING', is_mule: 1, tier: 1, strategic_score: 0.07, outbound_volume: 48500.0 },
-  { id: 'BANK_C:C310', account_code: 'C310', label: 'C310 (Bank C)', masked_id: 'BANK_C:••••C310', bank: 'BANK_C', role: 'Cooperative Settlement Bridge', pattern_type: 'CIRCULAR_LOOP', is_mule: 1, tier: 2, strategic_score: 0.142, outbound_volume: 46000.0 },
-  { id: 'BANK_C:C301', account_code: 'C301', label: 'C301 (Bank C)', masked_id: 'BANK_C:••••C301', bank: 'BANK_C', role: 'Central Mule Collector & Aggregator', pattern_type: 'FAN_IN_SMURFING', is_mule: 1, tier: 2, strategic_score: 0.131, outbound_volume: 28000.0 },
-  { id: 'BANK_D:D410', account_code: 'D410', label: 'D410 (Bank D)', masked_id: 'BANK_D:••••D410', bank: 'BANK_D', role: 'Wealth Remittance Relay Node', pattern_type: 'CIRCULAR_LOOP', is_mule: 1, tier: 3, strategic_score: 0.142, outbound_volume: 44000.0 },
-  { id: 'BANK_D:D401', account_code: 'D401', label: 'D401 (Bank D)', masked_id: 'BANK_D:••••D401', bank: 'BANK_D', role: 'Cash-Out Exit Mule Account', pattern_type: 'FAN_OUT_DISPERSION', is_mule: 1, tier: 3, strategic_score: 0.04, outbound_volume: 0 },
-];
-
-const INITIAL_ECOSYSTEM_EDGES = [
-  { id: 'BANK_A:A101->BANK_B:B205', source: 'BANK_A:A101', target: 'BANK_B:B205', amount: 50000.0, transaction_id: 'TXN_HYB_001', is_cross_bank: true, sender_bank: 'BANK_A', receiver_bank: 'BANK_B', is_suspicious: 1, pattern_type: 'CIRCULAR_LOOP' },
-  { id: 'BANK_A:A102->BANK_D:D401', source: 'BANK_A:A102', target: 'BANK_D:D401', amount: 35000.0, transaction_id: 'TXN_HYB_006', is_cross_bank: true, sender_bank: 'BANK_A', receiver_bank: 'BANK_D', is_suspicious: 1, pattern_type: 'FAN_OUT_DISPERSION' },
-  { id: 'BANK_B:B205->BANK_C:C310', source: 'BANK_B:B205', target: 'BANK_C:C310', amount: 48000.0, transaction_id: 'TXN_HYB_002', is_cross_bank: true, sender_bank: 'BANK_B', receiver_bank: 'BANK_C', is_suspicious: 1, pattern_type: 'CIRCULAR_LOOP' },
-  { id: 'BANK_B:B201->BANK_C:C301', source: 'BANK_B:B201', target: 'BANK_C:C301', amount: 48500.0, transaction_id: 'TXN_HYB_005', is_cross_bank: true, sender_bank: 'BANK_B', receiver_bank: 'BANK_C', is_suspicious: 1, pattern_type: 'FAN_IN_SMURFING' },
-  { id: 'BANK_C:C310->BANK_D:D410', source: 'BANK_C:C310', target: 'BANK_D:D410', amount: 46000.0, transaction_id: 'TXN_HYB_003', is_cross_bank: true, sender_bank: 'BANK_C', receiver_bank: 'BANK_D', is_suspicious: 1, pattern_type: 'CIRCULAR_LOOP' },
-  { id: 'BANK_C:C301->BANK_A:A102', source: 'BANK_C:C301', target: 'BANK_A:A102', amount: 28000.0, transaction_id: 'TXN_HYB_007', is_cross_bank: true, sender_bank: 'BANK_C', receiver_bank: 'BANK_A', is_suspicious: 0, pattern_type: 'INTERBANK_CLEARING' },
-  { id: 'BANK_D:D410->BANK_A:A101', source: 'BANK_D:D410', target: 'BANK_A:A101', amount: 44000.0, transaction_id: 'TXN_HYB_004', is_cross_bank: true, sender_bank: 'BANK_D', receiver_bank: 'BANK_A', is_suspicious: 1, pattern_type: 'CIRCULAR_LOOP' },
-];
-
 export default function MuleRingCanvas({
+  rings = [],
+  activeRingId = '',
+  onChangeRing = () => {},
   nodesData = [],
   edgesData = [],
+  chokePointId = null,
   selectedNodeId = null,
   onSelectNode = () => {},
   targetNodeId = null,
   neutralizedNodes = [],
   severedEdges = [],
   isPostDisruption = false,
-  onToggleDisruption = () => {},
 }) {
-  const [localNodes, setLocalNodes] = useState(nodesData && nodesData.length > 0 ? nodesData : INITIAL_ECOSYSTEM_NODES);
-  const [localEdges, setLocalEdges] = useState(edgesData && edgesData.length > 0 ? edgesData : INITIAL_ECOSYSTEM_EDGES);
-  const [topoMetadata, setTopoMetadata] = useState(null);
-  const [layoutMode, setLayoutMode] = useState('quadrant'); // 'quadrant' | 'flow'
-  const [bankFilter, setBankFilter] = useState('ALL');
+  const displayNodes = useMemo(() => nodesData.slice(0, 10), [nodesData]);
 
-  const fetchTopology = async () => {
-    try {
-      const res = await apiFetch('/api/v1/interception/topology?topology_type=HYBRID');
-      if (res.ok) {
-        const data = await res.json();
-        setLocalNodes(data.nodes || []);
-        setLocalEdges(data.edges || []);
-        setTopoMetadata(data);
-      }
-    } catch (e) {
-      console.warn('Failed to switch topology:', e);
-    }
-  };
+  const displayEdges = useMemo(() => {
+    const visibleIds = new Set(displayNodes.map((n) => n.id));
+    return edgesData.filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target));
+  }, [edgesData, displayNodes]);
 
-  useEffect(() => {
-    fetchTopology();
-  }, []);
+  const nodePositions = useMemo(() => layoutLeftToRight(displayNodes), [displayNodes]);
 
-  useEffect(() => {
-    if (nodesData && nodesData.length > 0) {
-      setLocalNodes(nodesData);
-    }
-    if (edgesData && edgesData.length > 0) {
-      setLocalEdges(edgesData);
-    }
-  }, [nodesData, edgesData]);
-
-  // Compute node positions
-  const nodePositions = useMemo(() => {
-    return layoutEcosystemNodes(localNodes, layoutMode);
-  }, [localNodes, layoutMode]);
-
-  // Convert topology nodes into React Flow nodes arranged in Unified 4-Bank Layout
   const flowNodes = useMemo(() => {
-    return localNodes.map((node) => {
-      const isTarget = node.id === targetNodeId;
+    return displayNodes.map((node) => {
+      const isRecommended = Boolean(node.is_choke_point || node.id === chokePointId || node.id === targetNodeId);
       const isNeutralized = isPostDisruption && neutralizedNodes.includes(node.id);
-      const pos = nodePositions[node.id] || { x: 100, y: 100 };
-
-      // Filter check
-      const nodeBank = (node.bank || node.id.split(':')[0] || '').toUpperCase();
-      const matchesBank = bankFilter === 'ALL' || nodeBank.includes(bankFilter.toUpperCase());
-      const isDimmed = !matchesBank;
+      const pos = nodePositions[node.id] || { x: 60, y: 80 };
 
       return {
         id: node.id,
@@ -178,31 +83,18 @@ export default function MuleRingCanvas({
         position: pos,
         data: {
           ...node,
-          isTarget,
+          isChokePoint: isRecommended,
+          isTarget: node.id === targetNodeId,
+          badgeLabel: isRecommended ? 'Recommended Hold Point' : undefined,
           isNeutralized,
-          isIntercepted: isPostDisruption && (isTarget || isNeutralized),
-          isDimmed,
-        },
-        style: {
-          opacity: isDimmed ? 0.22 : 1.0,
-          transition: 'all 0.3s ease',
         },
         selected: node.id === selectedNodeId,
       };
     });
-  }, [
-    localNodes,
-    nodePositions,
-    selectedNodeId,
-    targetNodeId,
-    neutralizedNodes,
-    isPostDisruption,
-    bankFilter,
-  ]);
+  }, [displayNodes, nodePositions, chokePointId, targetNodeId, selectedNodeId, neutralizedNodes, isPostDisruption]);
 
-  // Convert topology edges into React Flow edges with animated pulses or severed status
   const flowEdges = useMemo(() => {
-    return localEdges.map((e) => {
+    return displayEdges.map((e) => {
       const isSevered =
         isPostDisruption &&
         severedEdges.some(
@@ -214,242 +106,140 @@ export default function MuleRingCanvas({
           id: e.id,
           source: e.source,
           target: e.target,
+          sourceHandle: 'right',
+          targetHandle: 'left',
+          type: 'smoothstep',
+          pathOptions: { borderRadius: 14 },
           animated: false,
           style: {
-            stroke: '#ef4444',
-            strokeWidth: 2.5,
+            stroke: '#94a3b8',
+            strokeWidth: 2,
             strokeDasharray: '6 4',
-            opacity: 0.75,
+            opacity: 0.85,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: '#ef4444',
-            width: 16,
-            height: 16,
+            color: '#94a3b8',
+            width: 15,
+            height: 15,
           },
-          label: `BLOCKED ₹${(e.amount || 0).toLocaleString()}`,
-          labelStyle: { fill: '#b91c1c', fontWeight: 800, fontSize: 10 },
+          label: e.amount ? `Stopped · ₹${Math.round(e.amount).toLocaleString('en-IN')}` : 'Stopped',
+          labelStyle: { fill: '#64748b', fontWeight: 700, fontSize: 10 },
           labelBgStyle: {
-            fill: '#fef2f2',
-            fillOpacity: 0.98,
-            stroke: '#ef4444',
-            strokeWidth: 1.5,
+            fill: '#f8fafc',
+            fillOpacity: 0.96,
+            stroke: '#cbd5e1',
+            strokeWidth: 1,
             rx: 6,
             ry: 6,
           },
         };
       }
 
-      const isCirc = (e.pattern_type || '').includes('CIRCULAR');
-      const isFanIn = (e.pattern_type || '').includes('FAN_IN');
-      const isFanOut = (e.pattern_type || '').includes('FAN_OUT');
-      const isTransit =
-        (e.pattern_type || '').includes('TRANSIT') ||
-        (e.pattern_type || '').includes('CHAIN') ||
-        (e.pattern_type || '').includes('LAYERED');
-      const isSuspicious = e.is_suspicious === 1 || isCirc || isFanIn || isFanOut || isTransit;
-
-      let strokeColor = '#64748b'; // default legitimate
-      if (isCirc) strokeColor = '#f43f5e';
-      else if (isFanIn) strokeColor = '#a855f7';
-      else if (isFanOut) strokeColor = '#f59e0b';
-      else if (isTransit) strokeColor = '#06b6d4';
-      else if (e.is_cross_bank) strokeColor = '#10b981';
-
-      let isDimmed = false;
-      if (bankFilter !== 'ALL') {
-        const sBank = (e.sender_bank || '').toUpperCase();
-        const rBank = (e.receiver_bank || '').toUpperCase();
-        if (!sBank.includes(bankFilter) && !rBank.includes(bankFilter)) {
-          isDimmed = true;
-        }
-      }
-
       return {
         id: e.id,
         source: e.source,
         target: e.target,
+        sourceHandle: 'right',
+        targetHandle: 'left',
         type: 'smoothstep',
-        pathOptions: { borderRadius: 16 },
-        animated: isSuspicious,
+        pathOptions: { borderRadius: 14 },
+        animated: true,
         style: {
-          stroke: strokeColor,
-          strokeWidth: isSuspicious ? 2.5 : 1.5,
-          opacity: isDimmed ? 0.12 : 0.95,
-          strokeDasharray: isSuspicious ? undefined : '5 4',
+          stroke: '#e11d48',
+          strokeWidth: 2.2,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: strokeColor,
-          width: 15,
-          height: 15,
+          color: '#e11d48',
+          width: 16,
+          height: 16,
         },
-        label: isDimmed ? undefined : `₹${(e.amount || 0).toLocaleString()}`,
-        labelStyle: { fill: '#0f172a', fontWeight: 800, fontSize: 10 },
+        label: e.amount ? `₹${Math.round(e.amount).toLocaleString('en-IN')}` : undefined,
+        labelStyle: { fill: '#9f1239', fontWeight: 700, fontSize: 11 },
         labelBgStyle: {
           fill: '#ffffff',
           fillOpacity: 0.98,
-          stroke: strokeColor,
-          strokeWidth: 1.5,
+          stroke: '#fda4af',
+          strokeWidth: 1.2,
           rx: 6,
           ry: 6,
         },
       };
     });
-  }, [localEdges, severedEdges, isPostDisruption, bankFilter]);
+  }, [displayEdges, severedEdges, isPostDisruption]);
+
+  const flowSubtitle = useMemo(() => {
+    const banks = [...new Set(
+      [...displayNodes]
+        .sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0))
+        .map((n) => formatBankName(n.bank))
+    )];
+    return banks.length > 0
+      ? `Left-to-right flow across ${banks.join(' → ')} (${displayNodes.length} connected accounts)`
+      : 'Source Account → Bridge / Choke-Point → Downstream Mule Accounts';
+  }, [displayNodes]);
 
   return (
-    <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm flex flex-col bg-white">
-      {/* Top Controls Toolbar */}
-      <div className="p-3.5 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-900 flex items-center gap-2 shadow-xs">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-            <span>Money Flow Map (4 Banks)</span>
-          </div>
-
-          {/* Bank Quick Filter */}
-          <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200 text-[11px] font-semibold">
-            {['ALL', 'BANK_A', 'BANK_B', 'BANK_C', 'BANK_D'].map((b) => (
-              <button
-                key={b}
-                onClick={() => setBankFilter(b)}
-                className={`px-2.5 py-1 rounded-lg transition-all ${
-                  bankFilter === b
-                    ? 'bg-blue-600 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {b === 'ALL' ? 'All Banks' : b.replace('BANK_', 'Bank ')}
-              </button>
-            ))}
-          </div>
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+      {/* Clean Header without Layout Pills */}
+      <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-extrabold text-slate-900">
+            Selected Mule Ring Flow
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {flowSubtitle}
+          </p>
         </div>
 
-        {/* View Mode & Layout Buttons */}
-        <div className="flex items-center gap-2">
-          {/* Layout Toggle */}
-          <button
-            onClick={() => setLayoutMode(layoutMode === 'quadrant' ? 'flow' : 'quadrant')}
-            className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 flex items-center gap-1.5 shadow-xs transition-all"
-            title="Toggle Layout"
-          >
-            <Layers className="w-3.5 h-3.5 text-blue-600" />
-            <span>{layoutMode === 'quadrant' ? 'By Bank (4 Corners)' : 'Step-by-Step Flow'}</span>
-          </button>
-
-          {/* Pre vs Post Disruption Toggle */}
-          <button
-            onClick={() => onToggleDisruption(!isPostDisruption)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-300 flex items-center gap-2 shadow-sm ${
-              isPostDisruption
-                ? 'bg-rose-600 hover:bg-rose-700 text-white border border-rose-500 shadow-rose-500/20'
-                : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-500 shadow-blue-500/20'
-            }`}
-          >
-            {isPostDisruption ? (
-              <>
-                <ShieldAlert className="w-4 h-4 text-white" />
-                <span>Hold Active (Blocked)</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 text-white" />
-                <span>Live Flow</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* React Flow Canvas Body */}
-      <div className="relative w-full h-[600px] bg-[#f8fafc] border-t border-slate-100">
-        {/* Institutional Quadrant Watermark Overlays (Clockwise 4-Bank Topology: A -> B -> C -> D -> A) */}
-        {layoutMode === 'quadrant' && (
-          <div className="absolute inset-0 pointer-events-none grid grid-cols-2 grid-rows-2 p-5 gap-6">
-            {/* Top-Left: Bank A */}
-            <div className="border-2 border-dashed border-cyan-300/80 bg-cyan-50/40 rounded-2xl p-3 flex flex-col justify-start">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-cyan-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-cyan-500" />
-                <span className="text-xs font-bold text-cyan-900">
-                  Bank A · Retail
-                </span>
-              </div>
-            </div>
-
-            {/* Top-Right: Bank B */}
-            <div className="border-2 border-dashed border-emerald-300/80 bg-emerald-50/40 rounded-2xl p-3 flex flex-col justify-start items-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-emerald-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-xs font-bold text-emerald-900">
-                  Bank B · Business
-                </span>
-              </div>
-            </div>
-
-            {/* Bottom-Left: Bank D */}
-            <div className="border-2 border-dashed border-amber-300/80 bg-amber-50/40 rounded-2xl p-3 flex flex-col justify-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-amber-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span className="text-xs font-bold text-amber-900">
-                  Bank D · Remittance
-                </span>
-              </div>
-            </div>
-
-            {/* Bottom-Right: Bank C */}
-            <div className="border-2 border-dashed border-purple-300/80 bg-purple-50/40 rounded-2xl p-3 flex flex-col justify-end items-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-purple-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-purple-500" />
-                <span className="text-xs font-bold text-purple-900">
-                  Bank C · Co-op
-                </span>
-              </div>
-            </div>
+        {rings.length > 0 && (
+          <div className="flex items-center gap-2.5">
+            <label htmlFor="hold-ring-select" className="text-xs font-bold text-slate-600">
+              Active Mule Ring:
+            </label>
+            <select
+              id="hold-ring-select"
+              value={activeRingId}
+              onChange={(e) => onChangeRing(e.target.value)}
+              className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+            >
+              {rings.slice(0, 15).map((r, idx) => (
+                <option key={r.ring_id} value={r.ring_id}>
+                  {`Mule Ring #${idx + 1} (${Math.min(8, r.mule_count || 6)} accounts · ₹${Math.round(r.total_volume || 0).toLocaleString('en-IN')})`}
+                </option>
+              ))}
+            </select>
           </div>
         )}
+      </div>
 
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={nodeTypes}
-          onNodeClick={(_, node) => onSelectNode(node.id)}
-          fitView
-          fitViewOptions={{ padding: 0.2 }}
-          minZoom={0.25}
-          maxZoom={1.6}
-          proOptions={{ hideAttribution: true }}
-          className="bg-[#f8fafc]"
-        >
-          <Background color="#cbd5e1" gap={24} size={1.2} />
-          <Controls className="!bg-white !border !border-slate-200 !text-slate-700 !fill-slate-700 !rounded-xl !overflow-hidden !shadow-md" />
-        </ReactFlow>
-
-        {/* Bottom Ecosystem Legend */}
-        <div className="absolute bottom-4 left-5 z-10 hidden md:flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 text-[11px] text-slate-700 shadow-md pointer-events-none">
-          <span className="text-slate-500 font-bold uppercase tracking-wider text-[10px]">Ecosystem Legend:</span>
-          <div className="flex items-center gap-1.5 text-cyan-800 font-semibold">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
-            <span>Bank A (Retail)</span>
+      {/* Left-to-Right Choke-Point Flow Canvas */}
+      <div className="relative w-full h-[420px] bg-slate-50/70">
+        {flowNodes.length === 0 ? (
+          <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-500">
+            Loading mule ring flow...
           </div>
-          <div className="flex items-center gap-1.5 text-emerald-800 font-semibold">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span>Bank B (Corporate)</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-purple-800 font-semibold">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
-            <span>Bank C (Cooperative)</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-amber-800 font-semibold">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            <span>Bank D (Wealth)</span>
-          </div>
-          <span className="text-slate-300">|</span>
-          <div className="flex items-center gap-1.5 text-rose-700 font-bold">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-            <span>Choke Point Bottleneck</span>
-          </div>
-        </div>
+        ) : (
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={nodeTypes}
+            onNodeClick={(_, node) => onSelectNode(node.id)}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
+            minZoom={0.4}
+            maxZoom={1.5}
+            proOptions={{ hideAttribution: true }}
+            className="bg-slate-50/70"
+          >
+            <Background color="#e2e8f0" gap={24} size={1} />
+            <Controls
+              showInteractive={false}
+              className="!bg-white !border !border-slate-200 !text-slate-700 !rounded-xl !overflow-hidden !shadow-xs"
+            />
+          </ReactFlow>
+        )}
       </div>
     </div>
   );

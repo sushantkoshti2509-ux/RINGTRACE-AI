@@ -14,6 +14,7 @@ PREPROCESSED_DATA_DIR = DATA_DIR / "preprocessed"
 INTEGRATED_DATA_DIR = DATA_DIR / "integrated"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 SYNTHETIC_DATA_DIR = DATA_DIR / "synthetic"
+RBIH_REAL_DIR = DATA_DIR / "rbih_real"
 MODELS_DIR = PROJECT_ROOT / "models"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
@@ -36,22 +37,23 @@ for directory in [
 ]:
     directory.mkdir(parents=True, exist_ok=True)
 
-# Simulation Constants
+# Participating Core FIH26 Banks
 RANDOM_SEED = 42
 SIMULATED_BANKS = [
     "BANK_A",
     "BANK_B",
     "BANK_C",
     "BANK_D",
+    "BANK_E",
 ]
 
 BANK_METADATA = {
-    "BANK_A": {"name": "Bank A", "code": "BNKA", "color": "#06B6D4"},
-    "BANK_B": {"name": "Bank B", "code": "BNKB", "color": "#10B981"},
-    "BANK_C": {"name": "Bank C", "code": "BNKC", "color": "#A855F7"},
-    "BANK_D": {"name": "Bank D", "code": "BNKD", "color": "#F59E0B"},
-    "BANK_E": {"name": "Bank E", "code": "BNKE", "color": "#3B82F6"},
-    "BANK_F": {"name": "Bank F", "code": "BNKF", "color": "#EC4899"},
+    "BANK_A": {"name": "Sahyadri National Bank", "code": "SNB", "color": "#06B6D4"},
+    "BANK_B": {"name": "Meridian Bank", "code": "MRD", "color": "#10B981"},
+    "BANK_C": {"name": "Unnati SFB", "code": "UNN", "color": "#A855F7"},
+    "BANK_D": {"name": "Deccan Urban Co-op", "code": "DUC", "color": "#F59E0B"},
+    "BANK_E": {"name": "Swift Payments Bank", "code": "SWP", "color": "#3B82F6"},
+    "BANK_F": {"name": "Partner Sweep Bank", "code": "PSB", "color": "#EC4899"},
 }
 
 # Synthetic Data Sizing

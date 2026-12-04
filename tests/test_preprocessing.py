@@ -269,8 +269,30 @@ def test_clean_accounts(sample_raw_accounts):
     assert stats["mule_accounts"] == 1
 
 
-def test_process_all_banks_execution():
-    """Verifies multi-bank batch execution and output artifacts."""
+def test_process_all_banks_execution(tmp_path, monkeypatch):
+    """Verifies multi-bank batch execution and output artifacts in an isolated directory."""
+    raw_dir = tmp_path / "raw"
+    pre_dir = tmp_path / "preprocessed"
+    proc_dir = tmp_path / "processed"
+    models_dir = tmp_path / "models"
+    reports_dir = tmp_path / "reports"
+    for d in (raw_dir, pre_dir, proc_dir, models_dir / "encoders", reports_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.setattr(config, "RAW_DATA_DIR", raw_dir)
+    monkeypatch.setattr(config, "PREPROCESSED_DATA_DIR", pre_dir)
+    monkeypatch.setattr(config, "PROCESSED_DATA_DIR", proc_dir)
+    monkeypatch.setattr(config, "MODELS_DIR", models_dir)
+    monkeypatch.setattr(config, "REPORTS_DIR", reports_dir)
+
+    from src.simulator.generator import UPISimulator
+    sim = UPISimulator(seed=77)
+    accounts, _, _, ledgers = sim.generate_all(num_accounts=40, num_rings=2, num_transactions=200)
+    accounts.to_csv(proc_dir / "accounts.csv", index=False)
+    for b_id in config.SIMULATED_BANKS:
+        if b_id in ledgers:
+            ledgers[b_id].to_csv(raw_dir / f"{b_id.lower()}.csv", index=False)
+
     preprocessor = DataPreprocessor()
     results = preprocessor.process_all_banks(export_preprocessed=True)
 
@@ -279,17 +301,17 @@ def test_process_all_banks_execution():
         assert bank_id in results
         assert results[bank_id]["validation_valid"] is True
         b_key = bank_id.lower()
-        csv_path = config.PREPROCESSED_DATA_DIR / f"{b_key}_cleaned.csv"
-        json_path = config.PREPROCESSED_DATA_DIR / f"{b_key}_cleaned.json"
+        csv_path = pre_dir / f"{b_key}_cleaned.csv"
+        json_path = pre_dir / f"{b_key}_cleaned.json"
         assert csv_path.exists()
         assert json_path.exists()
         assert csv_path.stat().st_size > 0
 
     # Check accounts catalog
     assert "ACCOUNTS" in results
-    assert (config.PREPROCESSED_DATA_DIR / "accounts_cleaned.csv").exists()
-    assert (config.PREPROCESSED_DATA_DIR / "accounts_cleaned.json").exists()
+    assert (pre_dir / "accounts_cleaned.csv").exists()
+    assert (pre_dir / "accounts_cleaned.json").exists()
 
     # Check categorical mappings file and report
-    assert (config.MODELS_DIR / "encoders" / "categorical_encoders.json").exists()
-    assert (config.REPORTS_DIR / "preprocessing_report.json").exists()
+    assert (models_dir / "encoders" / "categorical_encoders.json").exists()
+    assert (reports_dir / "preprocessing_report.json").exists()

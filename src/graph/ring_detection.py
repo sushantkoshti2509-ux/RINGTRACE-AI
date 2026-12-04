@@ -78,19 +78,21 @@ class RingDetectionEngine:
             max_risk = float(np.max(member_scores))
 
             # Topology & Hop Count
-            # Calculate longest simple path or DAG depth if acyclic
+            # O(V + E) cycle detection (equivalent to len(list(simple_cycles)) > 0 without exponential enumeration)
             try:
-                cycles = list(nx.simple_cycles(comp_sub))
-                has_cycle = len(cycles) > 0
+                has_cycle = not nx.is_directed_acyclic_graph(comp_sub)
             except Exception:
                 has_cycle = False
 
-            # Longest shortest path in component
+            # Longest shortest path in component (exact for <= 40 nodes, fast 2-sweep bound for larger clusters)
             try:
                 comp_undirected = comp_sub.to_undirected()
-                diameter = nx.diameter(comp_undirected)
+                if len(comp_nodes) <= 40:
+                    diameter = nx.diameter(comp_undirected)
+                else:
+                    diameter = int(nx.approximation.diameter(comp_undirected))
             except Exception:
-                diameter = len(comp_nodes) - 1
+                diameter = min(len(comp_nodes) - 1, 10)
 
             # Determine dominant flow topology
             in_degrees = [comp_sub.in_degree(n) for n in comp_nodes]

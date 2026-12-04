@@ -1,0 +1,51 @@
+{
+  "dataset": "RBIH FIH26 (D1 Core Banking + D3 Digital Context + D4 Lending + S5 Scam Artefacts)",
+  "training_cutoff": "2025-09-30 23:59:59",
+  "total_accounts": 1114935,
+  "confirmed_mule_accounts": 7015,
+  "reported_fraud_transactions": 41638,
+  "bank_monitoring_alerts": 294853,
+  "extraction_time_sec": 292.88,
+  "banks": {
+    "BANK_A": {
+      "name": "Sahyadri National Bank",
+      "transactions": 113268690,
+      "train_window_transactions": 79138190,
+      "suspicious": 690811,
+      "mule_accounts": 2850,
+      "volume_inr": 951967955659.4
+    },
+    "BANK_B": {
+      "name": "Meridian Bank",
+      "transactions": 172280578,
+      "train_window_transactions": 121087052,
+      "suspicious": 1736828,
+      "mule_accounts": 2253,
+      "volume_inr": 953891306615.89
+    },
+    "BANK_C": {
+      "name": "Unnati SFB",
+      "transactions": 45807004,
+      "train_window_transactions": 31647203,
+      "suspicious": 336869,
+      "mule_accounts": 557,
+      "volume_inr": 442857020558.67
+    },
+    "BANK_D": {
+      "name": "Deccan Urban Co-op",
+      "transactions": 11347778,
+      "train_window_transactions": 8033989,
+      "suspicious": 38772,
+      "mule_accounts": 122,
+      "volume_inr": 150926203785.19
+    },
+    "BANK_E": {
+      "name": "Swift Payments Bank",
+      "transactions": 103198895,
+      "train_window_transactions": 69602483,
+      "suspicious": 1343670,
+      "mule_accounts": 1233,
+      "volume_inr": 351463897443.9
+    }
+  }
+}

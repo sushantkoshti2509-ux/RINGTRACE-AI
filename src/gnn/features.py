@@ -17,7 +17,7 @@ class GNNFeatureEngineer:
     Guarantees strict separation between training normalization and test evaluation.
     """
 
-    BANK_MAP = {"BANK_A": 0, "BANK_B": 1, "BANK_C": 2, "BANK_D": 3}
+    BANK_MAP = {"BANK_A": 0, "BANK_B": 1, "BANK_C": 2, "BANK_D": 3, "BANK_E": 3}
     TX_TYPE_MAP = {"UPI_P2P": 0, "UPI_MERCHANT": 1, "IMPS": 2, "NEFT": 3, "RTGS": 4}
     STATUS_MAP = {"SUCCESS": 0, "PENDING": 1, "REVERSED": 2, "FAILED": 3}
 

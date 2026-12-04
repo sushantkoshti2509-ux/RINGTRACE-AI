@@ -12,13 +12,15 @@
     "BANK_A",
     "BANK_B",
     "BANK_C",
-    "BANK_D"
+    "BANK_D",
+    "BANK_E"
   ],
   "receiver_bank": [
     "BANK_A",
     "BANK_B",
     "BANK_C",
-    "BANK_D"
+    "BANK_D",
+    "BANK_E"
   ],
   "pattern_type": [
     "ABNORMAL_OFF_HOURS",

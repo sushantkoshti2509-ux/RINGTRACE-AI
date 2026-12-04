@@ -22,3 +22,12 @@ frontend/.vite/
 *.env
 .env.local
 
+
+# Raw Kaggle FIH26 datasets (12 GB local only; excluded from GitHub)
+data/rbih_real/
+
+# Cerebe per-dev overlay (restrict-only; leftover darkfactory.* still ignored)
+cerebe.local.yaml
+cerebe.local.yml
+darkfactory.local.yaml
+darkfactory.local.yml

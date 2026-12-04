@@ -190,7 +190,9 @@ class CategoricalFeatureEncoder:
 
     def save_mapping(self, filepath: Optional[Path] = None):
         """Saves category-to-code mapping to JSON for interoperability."""
-        path = filepath or (ENCODERS_DIR / "categorical_encoders.json")
+        default_dir = config.MODELS_DIR / "encoders"
+        default_dir.mkdir(parents=True, exist_ok=True)
+        path = filepath or (default_dir / "categorical_encoders.json")
         with open(path, "w") as f:
             json.dump(self.categories_map, f, indent=2)
 

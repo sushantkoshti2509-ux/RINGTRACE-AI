@@ -16,14 +16,16 @@ class AlertNotifier:
     """Dispatches multi-channel fraud alerts to concerned banking institutions."""
 
     BANK_COMPLIANCE_EMAILS = {
-        "BANK_A": "aml-desk@bank-a.in",
-        "BANK_B": "fraud-monitoring@bank-b.in",
-        "BANK_C": "compliance-ops@bank-c.in",
-        "BANK_D": "risk-intelligence@bank-d.in",
-        "Bank A": "aml-desk@bank-a.in",
-        "Bank B": "fraud-monitoring@bank-b.in",
-        "Bank C": "compliance-ops@bank-c.in",
-        "Bank D": "risk-intelligence@bank-d.in",
+        "BANK_A": "aml-desk@sahyadri-national.in",
+        "BANK_B": "fraud-monitoring@meridianbank.in",
+        "BANK_C": "compliance-ops@unnatisfb.in",
+        "BANK_D": "risk-intelligence@deccancoop.in",
+        "BANK_E": "nodal-risk@swiftpayments.in",
+        "Sahyadri National Bank": "aml-desk@sahyadri-national.in",
+        "Meridian Bank": "fraud-monitoring@meridianbank.in",
+        "Unnati SFB": "compliance-ops@unnatisfb.in",
+        "Deccan Urban Co-op": "risk-intelligence@deccancoop.in",
+        "Swift Payments Bank": "nodal-risk@swiftpayments.in",
     }
 
     def __init__(self):

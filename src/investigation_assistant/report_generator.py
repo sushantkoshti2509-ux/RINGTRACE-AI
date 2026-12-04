@@ -94,7 +94,9 @@ class InvestigationReportGenerator:
         # 2. Case Overview Table
         vol = case.get("total_volume", 0.0)
         vol_str = f"Rs. {vol:,.2f}" if isinstance(vol, (int, float)) else str(vol)
-        banks = ", ".join(case.get("banks_involved", ["Bank A", "Bank B", "Bank C"]))
+        import config
+        raw_banks = case.get("banks_involved", ["BANK_A", "BANK_B", "BANK_C"])
+        banks = ", ".join(config.BANK_METADATA.get(b, {}).get("name", b) for b in raw_banks)
 
         case_info_data = [
             [

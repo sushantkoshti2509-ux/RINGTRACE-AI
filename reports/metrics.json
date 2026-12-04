@@ -1,142 +1,219 @@
 {
+  "dataset": "RBIH_FIH26_REAL",
   "overall_performance": {
-    "threshold": 0.75,
-    "accuracy": 1.0,
-    "precision": 1.0,
-    "recall": 1.0,
-    "f1_score": 1.0,
-    "false_positive_rate": 0.0,
-    "false_negative_rate": 0.0,
-    "pr_auc": 1.0,
-    "roc_auc": 1.0,
-    "true_positives": 165,
-    "false_positives": 0,
-    "true_negatives": 1035,
-    "false_negatives": 0,
+    "model_name": "XGBoost",
+    "threshold": 0.92,
+    "accuracy": 0.993,
+    "precision": 0.4378,
+    "recall": 0.3887,
+    "f1_score": 0.4118,
+    "pr_auc": 0.2699,
+    "roc_auc": 0.8956,
+    "false_positive_rate": 0.0032,
     "confusion_matrix": {
-      "TN": 1035,
-      "FP": 0,
-      "FN": 0,
-      "TP": 165
+      "TN": 275425,
+      "FP": 877,
+      "FN": 1074,
+      "TP": 683
+    },
+    "scale_pos_weight": 157.68
+  },
+  "all_models_test_comparison": {
+    "Random Forest": {
+      "model_name": "Random Forest",
+      "threshold": 0.857,
+      "accuracy": 0.9931,
+      "precision": 0.4339,
+      "recall": 0.3216,
+      "f1_score": 0.3694,
+      "pr_auc": 0.237,
+      "roc_auc": 0.8842,
+      "false_positive_rate": 0.0027,
+      "confusion_matrix": {
+        "TN": 275565,
+        "FP": 737,
+        "FN": 1192,
+        "TP": 565
+      }
+    },
+    "XGBoost": {
+      "model_name": "XGBoost",
+      "threshold": 0.92,
+      "accuracy": 0.993,
+      "precision": 0.4378,
+      "recall": 0.3887,
+      "f1_score": 0.4118,
+      "pr_auc": 0.2699,
+      "roc_auc": 0.8956,
+      "false_positive_rate": 0.0032,
+      "confusion_matrix": {
+        "TN": 275425,
+        "FP": 877,
+        "FN": 1074,
+        "TP": 683
+      },
+      "scale_pos_weight": 157.68
+    },
+    "Logistic Regression": {
+      "model_name": "Logistic Regression",
+      "threshold": 0.9079,
+      "accuracy": 0.9851,
+      "precision": 0.1421,
+      "recall": 0.2681,
+      "f1_score": 0.1857,
+      "pr_auc": 0.077,
+      "roc_auc": 0.8537,
+      "false_positive_rate": 0.0103,
+      "confusion_matrix": {
+        "TN": 273458,
+        "FP": 2844,
+        "FN": 1286,
+        "TP": 471
+      }
+    },
+    "Isolation Forest": {
+      "model_name": "Isolation Forest",
+      "threshold": 0.3273,
+      "accuracy": 0.8863,
+      "precision": 0.014,
+      "recall": 0.2442,
+      "f1_score": 0.0264,
+      "pr_auc": 0.011,
+      "roc_auc": 0.6314,
+      "false_positive_rate": 0.1096,
+      "confusion_matrix": {
+        "TN": 246007,
+        "FP": 30295,
+        "FN": 1328,
+        "TP": 429
+      },
+      "contamination": 0.05
     }
   },
   "ring_level_detection": {
-    "total_ground_truth_rings": 33,
-    "total_candidate_rings_detected": 33,
-    "matched_ground_truth_rings": 33,
-    "ring_precision": 1.0,
-    "ring_recall": 1.0,
-    "ring_f1": 1.0,
-    "avg_member_jaccard": 1.0
+    "total_ground_truth_rings": 1797,
+    "total_candidate_rings_detected": 20,
+    "matched_ground_truth_rings": 15,
+    "ring_precision": 0.75,
+    "ring_recall": 0.0083,
+    "ring_f1": 0.0165,
+    "avg_member_jaccard": 0.4375
   },
   "profile_false_positive_analysis": {
+    "AGRICULTURE": {
+      "total_accounts": 267,
+      "legitimate_count": 169,
+      "false_positives": 3,
+      "profile_fpr": 0.0178,
+      "avg_risk_score": 0.4122
+    },
     "GIG_WORKER": {
-      "total_accounts": 208,
-      "legitimate_count": 208,
-      "false_positives": 0,
-      "profile_fpr": 0.0,
-      "avg_risk_score": 0.0014
+      "total_accounts": 107,
+      "legitimate_count": 47,
+      "false_positives": 2,
+      "profile_fpr": 0.0426,
+      "avg_risk_score": 0.5589
     },
     "MERCHANT": {
-      "total_accounts": 205,
-      "legitimate_count": 205,
-      "false_positives": 0,
-      "profile_fpr": 0.0,
-      "avg_risk_score": 0.0014
+      "total_accounts": 731,
+      "legitimate_count": 408,
+      "false_positives": 7,
+      "profile_fpr": 0.0172,
+      "avg_risk_score": 0.585
     },
-    "MULE_SUSPECT": {
-      "total_accounts": 165,
-      "legitimate_count": 0,
+    "PENSIONER": {
+      "total_accounts": 112,
+      "legitimate_count": 104,
       "false_positives": 0,
       "profile_fpr": 0.0,
-      "avg_risk_score": 0.9986
+      "avg_risk_score": 0.1016
     },
     "REGULAR_P2P": {
-      "total_accounts": 157,
-      "legitimate_count": 157,
-      "false_positives": 0,
-      "profile_fpr": 0.0,
-      "avg_risk_score": 0.0014
+      "total_accounts": 2531,
+      "legitimate_count": 1610,
+      "false_positives": 26,
+      "profile_fpr": 0.0161,
+      "avg_risk_score": 0.4313
     },
     "SALARIED": {
-      "total_accounts": 291,
-      "legitimate_count": 291,
-      "false_positives": 0,
-      "profile_fpr": 0.0,
-      "avg_risk_score": 0.0014
+      "total_accounts": 244,
+      "legitimate_count": 180,
+      "false_positives": 1,
+      "profile_fpr": 0.0056,
+      "avg_risk_score": 0.3483
     },
     "STUDENT_FIRST_TIME": {
-      "total_accounts": 174,
-      "legitimate_count": 174,
-      "false_positives": 0,
-      "profile_fpr": 0.0,
-      "avg_risk_score": 0.0014
+      "total_accounts": 508,
+      "legitimate_count": 182,
+      "false_positives": 12,
+      "profile_fpr": 0.0659,
+      "avg_risk_score": 0.6772
     }
   },
   "comparative_experiments": {
     "Experiment_A_Isolated_Banks": {
       "threshold": 0.5,
-      "accuracy": 0.6517,
-      "precision": 0.1731,
-      "recall": 0.4061,
-      "f1_score": 0.2428,
-      "false_positive_rate": 0.3092,
-      "false_negative_rate": 0.5939,
-      "pr_auc": 0.1844,
-      "roc_auc": 0.5923,
-      "true_positives": 67,
-      "false_positives": 320,
-      "true_negatives": 715,
-      "false_negatives": 98,
+      "accuracy": 0.4727,
+      "precision": 0.4254,
+      "recall": 0.9072,
+      "f1_score": 0.5792,
+      "false_positive_rate": 0.817,
+      "false_negative_rate": 0.0928,
+      "pr_auc": 0.529,
+      "roc_auc": 0.5648,
+      "true_positives": 1633,
+      "false_positives": 2206,
+      "true_negatives": 494,
+      "false_negatives": 167,
       "confusion_matrix": {
-        "TN": 715,
-        "FP": 320,
-        "FN": 98,
-        "TP": 67
+        "TN": 494,
+        "FP": 2206,
+        "FN": 167,
+        "TP": 1633
       }
     },
     "Experiment_B_Combined_Graph": {
       "threshold": 0.5,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "false_positive_rate": 0.0,
-      "false_negative_rate": 0.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "true_positives": 165,
-      "false_positives": 0,
-      "true_negatives": 1035,
-      "false_negatives": 0,
+      "accuracy": 0.806,
+      "precision": 0.7393,
+      "recall": 0.7956,
+      "f1_score": 0.7664,
+      "false_positive_rate": 0.187,
+      "false_negative_rate": 0.2044,
+      "pr_auc": 0.8445,
+      "roc_auc": 0.8895,
+      "true_positives": 1432,
+      "false_positives": 505,
+      "true_negatives": 2195,
+      "false_negatives": 368,
       "confusion_matrix": {
-        "TN": 1035,
-        "FP": 0,
-        "FN": 0,
-        "TP": 165
+        "TN": 2195,
+        "FP": 505,
+        "FN": 368,
+        "TP": 1432
       }
     },
     "Experiment_C_Combined_Graph_With_PSI": {
       "threshold": 0.5,
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1_score": 1.0,
-      "false_positive_rate": 0.0,
-      "false_negative_rate": 0.0,
-      "pr_auc": 1.0,
-      "roc_auc": 1.0,
-      "true_positives": 165,
-      "false_positives": 0,
-      "true_negatives": 1035,
-      "false_negatives": 0,
+      "accuracy": 0.7993,
+      "precision": 0.7191,
+      "recall": 0.8178,
+      "f1_score": 0.7653,
+      "false_positive_rate": 0.213,
+      "false_negative_rate": 0.1822,
+      "pr_auc": 0.8533,
+      "roc_auc": 0.8892,
+      "true_positives": 1472,
+      "false_positives": 575,
+      "true_negatives": 2125,
+      "false_negatives": 328,
       "confusion_matrix": {
-        "TN": 1035,
-        "FP": 0,
-        "FN": 0,
-        "TP": 165
+        "TN": 2125,
+        "FP": 575,
+        "FN": 328,
+        "TP": 1472
       }
     }
   },
-  "pipeline_execution_time_sec": 17.62
+  "pipeline_execution_time_sec": 75.93
 }
