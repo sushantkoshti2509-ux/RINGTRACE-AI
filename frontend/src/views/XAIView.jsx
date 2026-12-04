@@ -36,21 +36,21 @@ export default function XAIView() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                Explainable AI (XAI) & Feature Attribution
+                Why Accounts Are Flagged
               </h2>
-              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[10px] px-2 py-0.5 rounded-full font-mono">
-                SHAP TREE-EXPLAINER
+              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] px-2 py-0.5 rounded-full font-mono">
+                FEATURE BREAKDOWN
               </span>
             </div>
-            <p className="text-xs text-slate-600 font-semibold mt-0.5">
-              Transparent feature contributions, global model weightings, and transaction-level waterfall attribution
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
+              Top signals that contribute to a high fraud risk score
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs font-mono font-extrabold text-blue-800 bg-blue-50 px-3.5 py-1.5 rounded-xl border border-blue-200 shadow-xs">
-            Model: XGBoost + TreeExplainer (Ensemble)
+          <span className="text-xs font-mono font-bold text-blue-800 bg-blue-50 px-3.5 py-1.5 rounded-xl border border-blue-200 shadow-xs">
+            Model: XGBoost + SHAP
           </span>
         </div>
       </div>

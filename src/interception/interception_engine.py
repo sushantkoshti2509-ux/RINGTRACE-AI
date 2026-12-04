@@ -677,6 +677,8 @@ class MuleInterceptionEngine:
         strategy_key: str = "COOLING_OFF_DELAY",
         delay_minutes: int = 60,
         officer_id: str = "NODAL-OFFICER-742",
+        graph_override: Optional[nx.DiGraph] = None,
+        txs_override: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """
         Executes countermeasure simulation on a target node.
@@ -686,7 +688,11 @@ class MuleInterceptionEngine:
         - Time advantage for law enforcement / NCRP 1930
         - Audit trail with cryptographic SHA-256 validation
         """
-        G, ring_txs = self.build_ring_subgraph(ring)
+        if graph_override is not None:
+            G = graph_override
+            ring_txs = txs_override or []
+        else:
+            G, ring_txs = self.build_ring_subgraph(ring)
         strategy = self.STRATEGIES.get(strategy_key, self.STRATEGIES["COOLING_OFF_DELAY"])
 
         if target_node not in G:

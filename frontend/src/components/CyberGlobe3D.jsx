@@ -295,14 +295,14 @@ export default function CyberGlobe3D() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                3D Multi-Bank Cyber Clearing Fabric
+                3D Cross-Bank Transfer Map
               </h2>
-              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[10px] px-2 py-0.5 rounded-full font-mono">
-                WEBGL RADAR
+              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] px-2 py-0.5 rounded-full font-mono">
+                3D VIEW
               </span>
             </div>
-            <p className="text-xs text-slate-600 font-semibold mt-0.5">
-              Spatial visualization of inter-bank settlement rails, multi-hop routing, and synthetic mule rings
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
+              Interactive 3D view of transfer routes linking Bank A, Bank B, Bank C, and Bank D
             </p>
           </div>
         </div>

@@ -343,14 +343,14 @@ export default function InvestigationAssistantView() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                AI Fraud Investigation Copilot
+                Case Report Helper
               </h2>
-              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[10px] px-2 py-0.5 rounded-full font-mono">
-                CENTRAL DEFENSE
+              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] px-2 py-0.5 rounded-full font-mono">
+                CASE Q&A
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Autonomous multi-bank evidence synthesis, hop velocity analysis, and automated regulatory SAR drafting
+              Ask questions about any case and draft a clear summary report
             </p>
           </div>
         </div>

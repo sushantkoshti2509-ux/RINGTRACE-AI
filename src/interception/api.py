@@ -215,25 +215,42 @@ def get_unified_ecosystem():
 
 @router.post("/simulate", summary="Simulate targeted interception countermeasure")
 def simulate_countermeasure(payload: InterceptionRequest):
-    rings = engine.get_candidate_rings()
-    selected_ring = None
-    for r in rings:
-        if r.get("candidate_ring_id") == payload.ring_id:
-            selected_ring = r
-            break
-    if not selected_ring and rings:
-        selected_ring = rings[0]
+    G_hyb, ecosystem_txs, _ = engine.build_relational_topology_graph(topology_type="HYBRID")
+    if payload.ring_id in ("HYBRID", "UNIFIED_ECOSYSTEM") or (payload.target_node in G_hyb):
+        hybrid_ring = {
+            "candidate_ring_id": "HYBRID_ECOSYSTEM",
+            "total_volume": sum(tx.get("amount", 0.0) for tx in ecosystem_txs),
+            "member_accounts": list(G_hyb.nodes()),
+        }
+        result = engine.simulate_interception(
+            ring=hybrid_ring,
+            target_node=payload.target_node,
+            strategy_key=payload.strategy_key,
+            delay_minutes=payload.delay_minutes,
+            officer_id=payload.officer_id,
+            graph_override=G_hyb,
+            txs_override=ecosystem_txs,
+        )
+    else:
+        rings = engine.get_candidate_rings()
+        selected_ring = None
+        for r in rings:
+            if r.get("candidate_ring_id") == payload.ring_id:
+                selected_ring = r
+                break
+        if not selected_ring and rings:
+            selected_ring = rings[0]
 
-    if not selected_ring:
-        raise HTTPException(status_code=404, detail="Mule ring candidate not found")
+        if not selected_ring:
+            raise HTTPException(status_code=404, detail="Mule ring candidate not found")
 
-    result = engine.simulate_interception(
-        ring=selected_ring,
-        target_node=payload.target_node,
-        strategy_key=payload.strategy_key,
-        delay_minutes=payload.delay_minutes,
-        officer_id=payload.officer_id,
-    )
+        result = engine.simulate_interception(
+            ring=selected_ring,
+            target_node=payload.target_node,
+            strategy_key=payload.strategy_key,
+            delay_minutes=payload.delay_minutes,
+            officer_id=payload.officer_id,
+        )
 
     # Clean any internal sensitive keys if present
     if "audit_trail" in result and "rbi_directive_citation" in result["audit_trail"]:

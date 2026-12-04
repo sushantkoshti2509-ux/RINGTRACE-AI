@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { apiFetch } from '../api';
 import {
   ReactFlow,
@@ -7,27 +7,18 @@ import {
   MarkerType,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import MuleNode from './MuleNode';
+import MuleNode, { ROLE_LABELS } from './MuleNode';
 import {
-  Brain,
   Network,
-  Sparkles,
-  Zap,
   Filter,
-  Eye,
   RefreshCw,
   ChevronDown,
   ChevronUp,
-  Activity,
-  ShieldCheck,
-  ShieldAlert,
   Layers,
-  Repeat,
-  ArrowRight,
-  AlertTriangle,
-  Info,
-  CheckCircle,
+  Box,
 } from 'lucide-react';
+
+const BankNetwork3D = lazy(() => import('./BankNetwork3D'));
 
 const nodeTypes = {
   muleNode: MuleNode,
@@ -126,15 +117,17 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
   const [selectedNodeId, setSelectedNodeId] = useState('BANK_A:A101');
   const [topologyInfo, setTopologyInfo] = useState(null);
   const [bankFilter, setBankFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
   const [layoutMode, setLayoutMode] = useState('quadrant'); // 'quadrant' | 'flow'
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const fetchGraphData = async () => {
+  const fetchGraphData = async (bypassCache = false) => {
     setIsLoading(true);
     try {
+      const opts = bypassCache ? { noCache: true } : {};
       // Fetch topology independently
-      apiFetch('/api/v1/interception/topology?topology_type=HYBRID')
+      apiFetch('/api/v1/interception/topology?topology_type=HYBRID', opts)
         .then((r) => (r.ok ? r.json() : null))
         .then((topData) => {
           if (topData && topData.nodes && topData.nodes.length > 0) {
@@ -147,7 +140,7 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
         .catch((e) => console.warn('Topology fetch fallback:', e));
 
       // Fetch GNN predictions overlay independently
-      apiFetch('/api/v1/gnn/predictions/accounts?limit=60')
+      apiFetch('/api/v1/gnn/predictions/accounts?limit=60', opts)
         .then((r) => (r.ok ? r.json() : null))
         .then((gnnData) => {
           if (gnnData && gnnData.predictions) {
@@ -288,40 +281,63 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
   }, [selectedNodeId, gnnPredictions]);
 
   return (
-    <div className="rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col transition-all bg-white">
-      {/* Top Banner Toolbar (Light Template Theme) */}
+    <div className="panel-3d rounded-2xl overflow-hidden flex flex-col transition-all bg-white">
+      {/* Top Banner Toolbar */}
       <div className="p-4 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-md shadow-blue-500/20 text-white">
-            <Brain className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center icon-3d text-white shrink-0">
+            <Network className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-base text-slate-900 tracking-tight flex items-center gap-2">
-                <span>Four-Bank Unified Relational Fraud Network</span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-blue-50 text-blue-700 border border-blue-200 shadow-xs">
-                  Bank A · B · C · D
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
-                  Unified Ecosystem
-                </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-extrabold text-base text-slate-900 tracking-tight">
+                Cross-Bank Money Flow Map
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                4 Banks Connected
               </span>
             </div>
-            <div className="text-xs text-slate-600 font-semibold mt-0.5">
-              One unified network combining accounts and transactions across all four banks with GNN relational fraud detection
+            <div className="text-xs text-slate-600 font-medium mt-0.5">
+              Click any account card to inspect its activity or filter the transactions table below.
             </div>
           </div>
         </div>
 
         {/* Toolbar Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* 3D / 2D View Switch */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
+            <button
+              onClick={() => setViewMode('3d')}
+              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === '3d'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>3D View</span>
+            </button>
+            <button
+              onClick={() => setViewMode('2d')}
+              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === '2d'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>2D Map</span>
+            </button>
+          </div>
+
           {/* Bank Quick Filter */}
           <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200 text-xs font-bold">
             {['ALL', 'BANK_A', 'BANK_B', 'BANK_C', 'BANK_D'].map((b) => (
               <button
                 key={b}
                 onClick={() => setBankFilter(b)}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   bankFilter === b
                     ? 'bg-blue-600 text-white font-extrabold shadow-xs'
                     : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
@@ -332,21 +348,23 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
             ))}
           </div>
 
-          {/* Layout Mode Toggle */}
-          <button
-            onClick={() => setLayoutMode(layoutMode === 'quadrant' ? 'flow' : 'quadrant')}
-            className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-colors shadow-xs"
-            title="Toggle between 4-Bank Ecosystem Mesh and Flow DAG"
-          >
-            <Layers className="w-4 h-4 text-blue-600" />
-            <span>{layoutMode === 'quadrant' ? '4-Bank Quadrants' : 'Flow DAG'}</span>
-          </button>
+          {/* Layout Mode Toggle (2D only) */}
+          {viewMode === '2d' && (
+            <button
+              onClick={() => setLayoutMode(layoutMode === 'quadrant' ? 'flow' : 'quadrant')}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+              title="Switch map layout"
+            >
+              <Layers className="w-4 h-4 text-blue-600" />
+              <span>{layoutMode === 'quadrant' ? 'By Bank (4 Corners)' : 'Step-by-Step Flow'}</span>
+            </button>
+          )}
 
           <button
-            onClick={fetchGraphData}
+            onClick={() => fetchGraphData(true)}
             disabled={isLoading}
             className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors shadow-xs"
-            title="Refresh GNN Topology"
+            title="Refresh map"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
           </button>
@@ -354,139 +372,165 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors shadow-xs"
-            title={isCollapsed ? 'Expand GNN Graph' : 'Collapse GNN Graph'}
+            title={isCollapsed ? 'Expand map' : 'Collapse map'}
           >
             {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Collapsible Canvas Body */}
+      {/* Clean Dedicated Legend Bar (never overlaps graph headers) */}
       {!isCollapsed && (
-        <div className="relative w-full h-[600px] bg-[#f8fafc] border-t border-slate-100">
-          {/* Institutional Quadrant Overlays (Clockwise 4-Bank Topology: A -> B -> C -> D -> A) */}
-          {layoutMode === 'quadrant' && (
-            <div className="absolute inset-0 pointer-events-none grid grid-cols-2 grid-rows-2 p-5 gap-6">
-              {/* Top-Left: Bank A */}
-              <div className="border-2 border-dashed border-cyan-400 bg-cyan-50/50 rounded-2xl p-3 flex flex-col justify-start">
-                <div className="inline-flex items-center gap-2 w-fit px-3 py-1.5 rounded-xl bg-white border border-cyan-300 shadow-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse" />
-                  <span className="text-xs font-extrabold tracking-wider text-cyan-950 uppercase font-mono">
-                    BANK A • Retail Clearing Hub (A101 · A102)
-                  </span>
-                </div>
-              </div>
-
-              {/* Top-Right: Bank B */}
-              <div className="border-2 border-dashed border-emerald-400 bg-emerald-50/50 rounded-2xl p-3 flex flex-col justify-start items-end">
-                <div className="inline-flex items-center gap-2 w-fit px-3 py-1.5 rounded-xl bg-white border border-emerald-300 shadow-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-xs font-extrabold tracking-wider text-emerald-950 uppercase font-mono">
-                    BANK B • Corporate Treasury Core (B201 · B205)
-                  </span>
-                </div>
-              </div>
-
-              {/* Bottom-Left: Bank D */}
-              <div className="border-2 border-dashed border-amber-400 bg-amber-50/50 rounded-2xl p-3 flex flex-col justify-end">
-                <div className="inline-flex items-center gap-2 w-fit px-3 py-1.5 rounded-xl bg-white border border-amber-300 shadow-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-                  <span className="text-xs font-extrabold tracking-wider text-amber-950 uppercase font-mono">
-                    BANK D • Wealth & Remittance Gateway (D401 · D410)
-                  </span>
-                </div>
-              </div>
-
-              {/* Bottom-Right: Bank C */}
-              <div className="border-2 border-dashed border-purple-400 bg-purple-50/50 rounded-2xl p-3 flex flex-col justify-end items-end">
-                <div className="inline-flex items-center gap-2 w-fit px-3 py-1.5 rounded-xl bg-white border border-purple-300 shadow-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500 animate-pulse" />
-                  <span className="text-xs font-extrabold tracking-wider text-purple-950 uppercase font-mono">
-                    BANK C • Regional Cooperative Society (C301 · C310)
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <ReactFlow
-            nodes={flowNodes}
-            edges={flowEdges}
-            nodeTypes={nodeTypes}
-            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-            fitView
-            fitViewOptions={{ padding: 0.16 }}
-            minZoom={0.25}
-            maxZoom={1.6}
-            proOptions={{ hideAttribution: true }}
-            className="bg-[#f8fafc]"
-          >
-            <Background color="#cbd5e1" gap={24} size={1.2} />
-            <Controls className="!bg-white !border !border-slate-300 !text-slate-800 !fill-slate-800 !rounded-xl !overflow-hidden !shadow-md" />
-          </ReactFlow>
-
-          {/* Topology Legend Bar (Top-Right, neatly positioned without overlapping Bank A) */}
-          <div className="absolute top-4 right-4 z-10 hidden md:flex flex-wrap items-center gap-3 bg-white/98 backdrop-blur-md px-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 font-bold shadow-md pointer-events-none">
-            <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
-              <Network className="w-4 h-4 text-blue-600" /> Legend:
-            </span>
-            <span className="flex items-center gap-1 text-cyan-900 font-extrabold">
+        <div className="px-4 py-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+          <div className="flex flex-wrap items-center gap-3 font-semibold">
+            <span className="text-slate-500 font-bold">Banks:</span>
+            <span className="flex items-center gap-1.5 text-cyan-800">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" /> Bank A
             </span>
-            <span className="flex items-center gap-1 text-emerald-900 font-extrabold">
+            <span className="flex items-center gap-1.5 text-emerald-800">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Bank B
             </span>
-            <span className="flex items-center gap-1 text-purple-900 font-extrabold">
+            <span className="flex items-center gap-1.5 text-purple-800">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-500" /> Bank C
             </span>
-            <span className="flex items-center gap-1 text-amber-900 font-extrabold">
+            <span className="flex items-center gap-1.5 text-amber-800">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Bank D
             </span>
-            <span className="text-slate-300">|</span>
-            <span className="flex items-center gap-1 text-rose-700 font-extrabold">
-              <span className="w-3 h-1 bg-rose-500 rounded" /> Circular Loop
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-semibold">
+            <span className="text-slate-500 font-bold">Transfer Type:</span>
+            <span className="flex items-center gap-1.5 text-rose-700">
+              <span className="w-3.5 h-1 bg-rose-500 rounded" /> Money Loop
             </span>
-            <span className="flex items-center gap-1 text-purple-700 font-extrabold">
-              <span className="w-3 h-1 bg-purple-500 rounded" /> Smurfing Fan-In
+            <span className="flex items-center gap-1.5 text-purple-700">
+              <span className="w-3.5 h-1 bg-purple-500 rounded" /> Split Deposits
             </span>
-            <span className="flex items-center gap-1 text-emerald-700 font-extrabold">
-              <span className="w-3 h-1 bg-emerald-500 rounded" /> Clearing
+            <span className="flex items-center gap-1.5 text-emerald-700">
+              <span className="w-3.5 h-1 bg-emerald-500 rounded" /> Normal Transfer
             </span>
           </div>
+        </div>
+      )}
 
-          {/* Selected Node Floating GNN Inspector Drawer (Clean Light Card, High Contrast) */}
+      {/* Collapsible Canvas Body */}
+      {!isCollapsed && (
+        <div className="relative w-full h-[580px] bg-[#f8fafc]">
+          {viewMode === '3d' ? (
+            <Suspense
+              fallback={
+                <div className="h-[580px] flex items-center justify-center text-xs font-semibold text-slate-500">
+                  Loading 3D Network...
+                </div>
+              }
+            >
+              <BankNetwork3D
+                nodes={displayNodes}
+                edges={displayEdges}
+                bankFilter={bankFilter}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={(id) => setSelectedNodeId(id)}
+              />
+            </Suspense>
+          ) : (
+            <>
+              {/* Institutional Quadrant Overlays (Clockwise 4-Bank Topology: A -> B -> C -> D -> A) */}
+              {layoutMode === 'quadrant' && (
+                <div className="absolute inset-0 pointer-events-none grid grid-cols-2 grid-rows-2 p-5 gap-6">
+                  {/* Top-Left: Bank A */}
+                  <div className="border-2 border-dashed border-cyan-300 bg-cyan-50/40 rounded-2xl p-3 flex flex-col justify-start">
+                    <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xl bg-white border border-cyan-200 shadow-xs">
+                      <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
+                      <span className="text-xs font-bold text-cyan-950">
+                        Bank A · Retail
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Top-Right: Bank B */}
+                  <div className="border-2 border-dashed border-emerald-300 bg-emerald-50/40 rounded-2xl p-3 flex flex-col justify-start items-end">
+                    <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xl bg-white border border-emerald-200 shadow-xs">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                      <span className="text-xs font-bold text-emerald-950">
+                        Bank B · Business
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom-Left: Bank D */}
+                  <div className="border-2 border-dashed border-amber-300 bg-amber-50/40 rounded-2xl p-3 flex flex-col justify-end">
+                    <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xl bg-white border border-amber-200 shadow-xs">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                      <span className="text-xs font-bold text-amber-950">
+                        Bank D · Remittance
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom-Right: Bank C */}
+                  <div className="border-2 border-dashed border-purple-300 bg-purple-50/40 rounded-2xl p-3 flex flex-col justify-end items-end">
+                    <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xl bg-white border border-purple-200 shadow-xs">
+                      <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
+                      <span className="text-xs font-bold text-purple-950">
+                        Bank C · Co-op
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <ReactFlow
+                nodes={flowNodes}
+                edges={flowEdges}
+                nodeTypes={nodeTypes}
+                onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+                fitView
+                fitViewOptions={{ padding: 0.16 }}
+                minZoom={0.25}
+                maxZoom={1.6}
+                proOptions={{ hideAttribution: true }}
+                className="bg-[#f8fafc]"
+              >
+                <Background color="#cbd5e1" gap={24} size={1.2} />
+                <Controls className="!bg-white !border !border-slate-300 !text-slate-800 !fill-slate-800 !rounded-xl !overflow-hidden !shadow-md" />
+              </ReactFlow>
+            </>
+          )}
+
+          {/* Selected Node Floating Inspector Drawer */}
           {selectedNode && (
-            <div className="absolute bottom-4 left-4 z-20 bg-white/98 backdrop-blur-xl rounded-2xl p-4 border border-slate-200 shadow-xl max-w-sm flex flex-col gap-3 animate-fadeIn">
+            <div className="card-3d absolute bottom-4 left-4 z-20 bg-white/95 backdrop-blur-xl rounded-2xl p-4 max-w-sm flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
                   <span className="font-mono text-base font-extrabold text-slate-900">
                     {selectedNode.account_code || selectedNode.id}
                   </span>
-                  <span className="text-xs text-slate-600 font-mono font-bold">
+                  <span className="text-xs text-slate-500 font-mono font-semibold">
                     ({selectedNode.masked_id})
                   </span>
                 </div>
                 <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-mono font-extrabold border shadow-xs ${
+                  className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border shadow-xs ${
                     selectedNode.is_mule
                       ? 'bg-rose-50 text-rose-700 border-rose-200'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}
                 >
-                  GNN Threat: {((selectedGNN?.gnn_score || (selectedNode.is_mule ? 0.94 : 0.08)) * 100).toFixed(1)}%
+                  Risk: {((selectedGNN?.gnn_score || (selectedNode.is_mule ? 0.94 : 0.08)) * 100).toFixed(0)}%
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 block text-xs font-bold uppercase tracking-wider">Bank Institution</span>
-                  <span className="font-extrabold text-slate-900 font-mono text-sm mt-0.5 block">{selectedNode.bank}</span>
+                  <span className="text-slate-500 block text-[11px] font-bold">Bank</span>
+                  <span className="font-extrabold text-slate-900 text-sm mt-0.5 block">
+                    {(selectedNode.bank || 'BANK_A').replace('BANK_', 'Bank ')}
+                  </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-600 block text-xs font-bold uppercase tracking-wider">Relational Role</span>
-                  <span className="font-bold text-slate-800 truncate block text-xs mt-0.5">
-                    {selectedNode.role || 'Transit Relay'}
+                  <span className="text-slate-500 block text-[11px] font-bold">Activity</span>
+                  <span className="font-bold text-slate-800 block text-xs mt-0.5 leading-snug">
+                    {ROLE_LABELS[selectedNode.role] || selectedNode.role || 'Transfer account'}
                   </span>
                 </div>
               </div>
@@ -494,10 +538,10 @@ export default function GNNGraphDashboard({ onFilterAccount = () => {} }) {
               <div className="pt-1">
                 <button
                   onClick={() => onFilterAccount(selectedNode.account_code || selectedNode.id)}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/25 transition-all"
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/25 transition-all"
                 >
                   <Filter className="w-4 h-4" />
-                  <span>Filter Ledger by This Account</span>
+                  <span>Show Transactions for This Account</span>
                 </button>
               </div>
             </div>

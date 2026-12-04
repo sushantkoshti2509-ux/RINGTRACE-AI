@@ -31,7 +31,7 @@ const INITIAL_TRANSACTIONS = [
     bank_id: 'BANK_C',
     sender_bank: 'BANK_C',
     receiver_bank: 'BANK_B',
-    account_name: 'Coop Agri Syndicate (C301)',
+    account_name: 'Co-op Account C301',
     sender_account_masked: 'BANK_C:••••0959',
     receiver_account_masked: 'BANK_B:••••0412',
     amount: 1071.07,
@@ -39,7 +39,7 @@ const INITIAL_TRANSACTIONS = [
     risk_level: 'Low',
     gnn_progress: 14,
     status: 'CLEARED',
-    reconciliation_status: 'Dual Reconciled',
+    reconciliation_status: 'Verified',
   },
   {
     idx: 13,
@@ -47,7 +47,7 @@ const INITIAL_TRANSACTIONS = [
     bank_id: 'BANK_B',
     sender_bank: 'BANK_B',
     receiver_bank: 'BANK_D',
-    account_name: 'Corporate Layering Relay (B205)',
+    account_name: 'Business Account B205',
     sender_account_masked: 'BANK_B:••••0046',
     receiver_account_masked: 'BANK_D:••••0047',
     amount: 128771.88,
@@ -55,7 +55,7 @@ const INITIAL_TRANSACTIONS = [
     risk_level: 'High',
     gnn_progress: 96,
     status: 'FLAGGED',
-    reconciliation_status: 'Dual Reconciled',
+    reconciliation_status: 'Verified',
   },
   {
     idx: 14,
@@ -63,7 +63,7 @@ const INITIAL_TRANSACTIONS = [
     bank_id: 'BANK_D',
     sender_bank: 'BANK_D',
     receiver_bank: 'BANK_A',
-    account_name: 'Remittance Cash-Out Node (D410)',
+    account_name: 'Remittance Account D410',
     sender_account_masked: 'BANK_D:••••0047',
     receiver_account_masked: 'BANK_A:••••0048',
     amount: 125162.48,
@@ -71,7 +71,7 @@ const INITIAL_TRANSACTIONS = [
     risk_level: 'High',
     gnn_progress: 92,
     status: 'FLAGGED',
-    reconciliation_status: 'Dual Reconciled',
+    reconciliation_status: 'Verified',
   },
   {
     idx: 15,
@@ -79,7 +79,7 @@ const INITIAL_TRANSACTIONS = [
     bank_id: 'BANK_A',
     sender_bank: 'BANK_A',
     receiver_bank: 'BANK_C',
-    account_name: 'Retail Smurfing Aggregator (A101)',
+    account_name: 'Retail Account A101',
     sender_account_masked: 'BANK_A:••••0048',
     receiver_account_masked: 'BANK_C:••••0049',
     amount: 121877.63,
@@ -87,7 +87,7 @@ const INITIAL_TRANSACTIONS = [
     risk_level: 'High',
     gnn_progress: 88,
     status: 'PENDING',
-    reconciliation_status: 'Dual Reconciled',
+    reconciliation_status: 'Verified',
   },
   {
     idx: 16,
@@ -95,7 +95,7 @@ const INITIAL_TRANSACTIONS = [
     bank_id: 'BANK_A',
     sender_bank: 'BANK_A',
     receiver_bank: 'BANK_B',
-    account_name: 'Domestic Payroll Settlement (A102)',
+    account_name: 'Payroll Account A102',
     sender_account_masked: 'BANK_A:••••1890',
     receiver_account_masked: 'BANK_B:••••2301',
     amount: 4520.00,
@@ -103,7 +103,7 @@ const INITIAL_TRANSACTIONS = [
     risk_level: 'Low',
     gnn_progress: 8,
     status: 'CLEARED',
-    reconciliation_status: 'Dual Reconciled',
+    reconciliation_status: 'Verified',
   },
 ];
 
@@ -118,7 +118,7 @@ export default function MonitoringView() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (bypassCache = false) => {
     setIsLoading(true);
     try {
       let url = `/api/v1/dashboard/transactions?limit=${limit}&offset=${page * limit}`;
@@ -126,7 +126,7 @@ export default function MonitoringView() {
       if (riskFilter !== 'ALL') url += `&risk_level=${encodeURIComponent(riskFilter)}`;
       if (searchQuery.trim()) url += `&search_query=${encodeURIComponent(searchQuery.trim())}`;
 
-      const res = await apiFetch(url);
+      const res = await apiFetch(url, bypassCache ? { noCache: true } : {});
       if (res.ok) {
         const headerCount = res.headers ? res.headers.get('x-total-count') : null;
         const data = await res.json();
@@ -134,14 +134,17 @@ export default function MonitoringView() {
         if (txList.length === 0 && bankFilter === 'ALL' && riskFilter === 'ALL' && !searchQuery.trim() && page === 0) {
           txList = INITIAL_TRANSACTIONS;
         } else {
-          // Enrich with index and progress for template visual parity
-          txList = txList.map((tx, i) => ({
-            ...tx,
-            idx: page * limit + i + 1,
-            gnn_progress: tx.is_suspicious ? Math.floor(85 + (i * 3) % 14) : Math.floor(5 + (i * 4) % 18),
-            status: tx.is_suspicious ? (i % 2 === 0 ? 'FLAGGED' : 'PENDING') : 'CLEARED',
-            account_name: tx.sender_account_name || `${tx.bank_id || 'Bank'} Nodal Entity`,
-          }));
+          // Enrich with index and risk score
+          txList = txList.map((tx, i) => {
+            const bankName = (tx.bank_id || tx.sender_bank || 'BANK_A').replace('BANK_', 'Bank ');
+            return {
+              ...tx,
+              idx: page * limit + i + 1,
+              gnn_progress: tx.is_suspicious ? Math.floor(85 + (i * 3) % 14) : Math.floor(5 + (i * 4) % 18),
+              status: tx.is_suspicious ? (i % 2 === 0 ? 'FLAGGED' : 'PENDING') : 'CLEARED',
+              account_name: tx.sender_account_name || `${bankName} Account`,
+            };
+          });
         }
         setTransactions(txList);
         if (headerCount) {
@@ -172,14 +175,18 @@ export default function MonitoringView() {
 
   const handleFilterAccount = (accId) => {
     const rawAcc = accId.includes(':') ? accId.split(':')[1] : accId;
-    setSearchQuery(rawAcc);
+    const digitMatch = rawAcc.match(/(\d+)$/);
+    const normalizedQuery = digitMatch ? digitMatch[1].padStart(4, '0') : rawAcc;
+    setSearchQuery(normalizedQuery);
     setPage(0);
+    const tableEl = document.getElementById('transaction-status-table');
+    if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setPage(0);
-    fetchTransactions();
+    fetchTransactions(true);
   };
 
   const getBankBadge = (bank) => {
@@ -193,38 +200,33 @@ export default function MonitoringView() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Four-Bank Unified Relational Fraud Network (GNN Graph) */}
-      <div id="gnn-network-card" className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-1">
+      {/* Cross-Bank Money Flow Map */}
+      <div id="gnn-network-card">
         <GNNGraphDashboard onFilterAccount={handleFilterAccount} />
       </div>
 
-      {/* Row 4: Status Table (Matching "Employees status" Template Table) */}
-      <div id="transaction-status-table" className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+      {/* Recent Transactions Table */}
+      <div id="transaction-status-table" className="panel-3d rounded-2xl overflow-hidden flex flex-col">
         {/* Table Top Header Bar */}
         <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-white">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-              Transaction & Account Risk Status
+              Recent Transactions
             </h3>
-            <p className="text-xs text-slate-600 font-semibold mt-0.5">
-              Live multi-bank dual-ledger verified records with GNN threat progression
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
+              Transfers checked across all four banks. Click any row to view full details.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={fetchTransactions}
+              onClick={() => fetchTransactions(true)}
               disabled={isLoading}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors shadow-xs"
-              title="Refresh Telemetry"
+              className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+              title="Refresh table"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
-            </button>
-            <button
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors shadow-xs"
-              title="Table Configuration"
-            >
-              <Settings className="w-3.5 h-3.5" />
+              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -237,7 +239,7 @@ export default function MonitoringView() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Account (e.g. 0048) or Txn ID..."
+              placeholder="Search by Account (e.g. 0048) or Transaction ID..."
               className="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 shadow-xs"
             />
           </div>
@@ -247,11 +249,11 @@ export default function MonitoringView() {
             onChange={(e) => { setBankFilter(e.target.value); setPage(0); }}
             className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600 shadow-xs"
           >
-            <option value="ALL">All Banks (A · B · C · D)</option>
+            <option value="ALL">All Banks</option>
             <option value="BANK_A">Bank A (Retail)</option>
-            <option value="BANK_B">Bank B (Treasury)</option>
-            <option value="BANK_C">Bank C (Cooperative)</option>
-            <option value="BANK_D">Bank D (Wealth)</option>
+            <option value="BANK_B">Bank B (Business)</option>
+            <option value="BANK_C">Bank C (Co-op)</option>
+            <option value="BANK_D">Bank D (Remittance)</option>
           </select>
 
           <select
@@ -259,16 +261,16 @@ export default function MonitoringView() {
             onChange={(e) => { setRiskFilter(e.target.value); setPage(0); }}
             className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600 shadow-xs"
           >
-            <option value="ALL">All Risk Tiers</option>
-            <option value="High">Flagged / High Risk Only</option>
-            <option value="Low">Cleared / Low Risk Only</option>
+            <option value="ALL">All Risk Levels</option>
+            <option value="High">High Risk Only</option>
+            <option value="Low">Cleared / Normal Only</option>
           </select>
 
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition-all shadow-sm shadow-blue-500/25"
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs btn-3d cursor-pointer"
           >
-            Filter
+            Apply
           </button>
         </form>
 
@@ -276,14 +278,14 @@ export default function MonitoringView() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-100/90 text-slate-700 font-extrabold uppercase tracking-wider border-b border-slate-200 text-xs">
+              <tr className="bg-slate-100/90 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200 text-xs">
                 <th className="py-3.5 px-4 w-12">#</th>
-                <th className="py-3.5 px-4">NAME / ACCOUNT</th>
-                <th className="py-3.5 px-4">INSTITUTION</th>
-                <th className="py-3.5 px-4">AMOUNT</th>
-                <th className="py-3.5 px-4">STATUS</th>
-                <th className="py-3.5 px-4 w-48">PROGRESS / THREAT RISK</th>
-                <th className="py-3.5 px-4 text-center w-20">ACTIONS</th>
+                <th className="py-3.5 px-4">Account</th>
+                <th className="py-3.5 px-4">Bank</th>
+                <th className="py-3.5 px-4">Amount</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 w-48">Risk Score</th>
+                <th className="py-3.5 px-4 text-center w-20">View</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -309,16 +311,16 @@ export default function MonitoringView() {
                         {tx.idx || idx + 1}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-extrabold text-slate-900 text-sm font-mono">
+                        <div className="font-bold text-slate-900 text-sm font-mono">
                           {tx.sender_account_masked || `••••${(tx.sender_account || '').slice(-4)}`}
                         </div>
-                        <div className="text-xs text-slate-600 font-bold mt-0.5">
-                          {tx.account_name || 'Retail Clearing Mule'}
+                        <div className="text-xs text-slate-500 font-semibold mt-0.5">
+                          {tx.account_name || 'Bank Account'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-xs ${getBankBadge(tx.bank_id || tx.sender_bank)}`}>
-                          {tx.bank_id || tx.sender_bank || 'BANK_A'}
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold border shadow-xs ${getBankBadge(tx.bank_id || tx.sender_bank)}`}>
+                          {(tx.bank_id || tx.sender_bank || 'BANK_A').replace('BANK_', 'Bank ')}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 font-mono font-extrabold text-slate-900 text-sm">
@@ -402,9 +404,9 @@ export default function MonitoringView() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900 font-mono">
-                  Record: {selectedTx.transaction_id}
+                  Transaction {selectedTx.transaction_id}
                 </h3>
-                <span className="text-xs text-slate-400">Multi-Bank Reconciled Ledger Audit</span>
+                <span className="text-xs text-slate-500">Transfer & Risk Summary</span>
               </div>
               <button
                 onClick={() => setSelectedTx(null)}
@@ -416,29 +418,29 @@ export default function MonitoringView() {
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Reporting Bank</span>
-                <span className="font-bold text-slate-900 font-mono">{selectedTx.bank_id || selectedTx.sender_bank || 'BANK_A'}</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">Reporting Bank</span>
+                <span className="font-bold text-slate-900">{(selectedTx.bank_id || selectedTx.sender_bank || 'BANK_A').replace('BANK_', 'Bank ')}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Transaction Amount</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">Amount</span>
                 <span className="font-bold text-emerald-600 font-mono">₹{(selectedTx.amount || 0).toLocaleString()}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Source Account (DPDP)</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">From Account</span>
                 <span className="font-mono text-slate-800">{selectedTx.sender_account_masked || `••••${(selectedTx.sender_account || '').slice(-4)}`}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Beneficiary Account</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">To Account</span>
                 <span className="font-mono text-slate-800">{selectedTx.receiver_account_masked || `••••${(selectedTx.receiver_account || '').slice(-4)}`}</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Status & Progress</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">Status & Risk Score</span>
                 <span className="font-bold text-slate-900">{selectedTx.status || 'CLEARED'} ({selectedTx.gnn_progress || 14}%)</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <span className="text-slate-400 block text-[10px]">Classification</span>
+                <span className="text-slate-500 block text-[11px] font-semibold">Assessment</span>
                 <span className={`font-bold ${selectedTx.is_suspicious ? 'text-rose-600' : 'text-emerald-600'}`}>
-                  {selectedTx.is_suspicious ? 'FLAGGED MULE' : 'LEGITIMATE'}
+                  {selectedTx.is_suspicious ? 'Flagged as High Risk' : 'Normal Transfer'}
                 </span>
               </div>
             </div>
@@ -446,7 +448,7 @@ export default function MonitoringView() {
             <div className="mt-5 pt-3 border-t border-slate-100 flex justify-end">
               <button
                 onClick={() => setSelectedTx(null)}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-xs transition-colors cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -454,43 +456,6 @@ export default function MonitoringView() {
           </div>
         </div>
       )}
-      {/* Floating Action Dock (Matching Template Screenshot Image 4) */}
-      <div className="fixed right-6 top-1/2 -translate-y-1/2 z-40 bg-white/95 backdrop-blur-md rounded-3xl p-1.5 border border-slate-200 shadow-xl hidden xl:flex flex-col gap-2">
-        <button
-          onClick={() => {
-            const el = document.getElementById('gnn-network-card');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="w-10 h-10 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition-transform hover:scale-105 shadow-xs"
-          title="Jump to 4-Bank GNN Relational Network"
-        >
-          <Share2 className="w-5 h-5" />
-        </button>
-        <button
-          onClick={() => {
-            const el = document.getElementById('transaction-status-table');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="w-10 h-10 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center transition-transform hover:scale-105 shadow-xs"
-          title="Jump to Reconciled Status Table"
-        >
-          <Globe className="w-5 h-5" />
-        </button>
-        <button
-          onClick={() => {
-            setRiskFilter(riskFilter === 'High' ? 'ALL' : 'High');
-            setPage(0);
-          }}
-          className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-transform hover:scale-105 shadow-xs ${
-            riskFilter === 'High'
-              ? 'bg-emerald-600 text-white'
-              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-600'
-          }`}
-          title="Filter High Threat Mule Accounts"
-        >
-          <Info className="w-5 h-5" />
-        </button>
-      </div>
     </div>
   );
 }

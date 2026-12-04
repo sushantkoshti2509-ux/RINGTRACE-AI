@@ -1,6 +1,6 @@
 // Central API configuration for RINGTRACE AI Frontend
 // Provides high-performance in-memory caching and in-flight deduplication
-// so repeated queries and tab switches render with 0ms latency.
+// with automatic cache invalidation on mutations.
 
 export const API_BASE =
   typeof window !== 'undefined' && (window.location.port === '5173' || window.location.port === '3000')
@@ -63,8 +63,16 @@ export const apiFetch = async (url, options = {}) => {
     return fetchPromise;
   }
 
-  // POST/PUT/DELETE/custom requests always bypass cache
-  return fetch(fullUrl, options);
+  // Strip custom noCache flag before passing to native fetch
+  const { noCache, ...fetchOptions } = options;
+  const res = await fetch(fullUrl, fetchOptions);
+
+  // Invalidate cached GET responses after any state-changing mutation
+  if (method !== 'GET' && res.ok) {
+    memoryCache.clear();
+  }
+
+  return res;
 };
 
 export default apiFetch;

@@ -119,14 +119,14 @@ export default function DigitalTwinSimulator() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                Fraud Network Digital Twin & Scenario Simulator
+                Transaction Replay & What-If Tester
               </h2>
-              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-extrabold text-[10px] px-2 py-0.5 rounded-full font-mono">
-                GRAPH SIMULATOR
+              <span className="bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] px-2 py-0.5 rounded-full font-mono">
+                TIMELINE
               </span>
             </div>
-            <p className="text-xs text-slate-600 font-semibold mt-0.5">
-              Chronological transaction replay and predictive what-if scenario modeling
+            <p className="text-xs text-slate-600 font-medium mt-0.5">
+              Step through suspicious transfers in order or test how a pattern behaves
             </p>
           </div>
         </div>

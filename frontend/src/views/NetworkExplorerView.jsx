@@ -115,10 +115,10 @@ export default function NetworkExplorerView() {
         <div>
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <Network className="w-5 h-5 text-blue-600" />
-            <span>Cross-Bank Fraud Network Intelligence</span>
+            <span>Cross-Bank Pattern Explorer</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Graph-based detection of circular loops, smurfing splitters, mule collectors, and layering chains
+            Detected money loops, split deposits, collector accounts, and multi-bank transfer chains
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export default function NetworkExplorerView() {
           className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 flex items-center gap-2 transition-all self-start md:self-auto shadow-xs"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
-          <span>Re-analyze Network</span>
+          <span>Refresh Patterns</span>
         </button>
       </div>
 

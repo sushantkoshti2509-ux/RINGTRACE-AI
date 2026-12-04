@@ -227,7 +227,7 @@ export default function MuleRingCanvas({
             width: 16,
             height: 16,
           },
-          label: `🛑 INTERCEPTED ₹${(e.amount || 0).toLocaleString()}`,
+          label: `BLOCKED ₹${(e.amount || 0).toLocaleString()}`,
           labelStyle: { fill: '#b91c1c', fontWeight: 800, fontSize: 10 },
           labelBgStyle: {
             fill: '#fef2f2',
@@ -304,8 +304,8 @@ export default function MuleRingCanvas({
       <div className="p-3.5 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-900 flex items-center gap-2 shadow-xs">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
-            <span>Four-Bank Unified Relational Fraud Network</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+            <span>Money Flow Map (4 Banks)</span>
           </div>
 
           {/* Bank Quick Filter */}
@@ -335,7 +335,7 @@ export default function MuleRingCanvas({
             title="Toggle Layout"
           >
             <Layers className="w-3.5 h-3.5 text-blue-600" />
-            <span>{layoutMode === 'quadrant' ? '4-Bank Quadrants' : 'Flow DAG'}</span>
+            <span>{layoutMode === 'quadrant' ? 'By Bank (4 Corners)' : 'Step-by-Step Flow'}</span>
           </button>
 
           {/* Pre vs Post Disruption Toggle */}
@@ -350,12 +350,12 @@ export default function MuleRingCanvas({
             {isPostDisruption ? (
               <>
                 <ShieldAlert className="w-4 h-4 text-white" />
-                <span>🛡️ Intercepted Mode</span>
+                <span>Hold Active (Blocked)</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-white" />
-                <span>⚡ Active Flow</span>
+                <span>Live Flow</span>
               </>
             )}
           </button>
@@ -369,40 +369,40 @@ export default function MuleRingCanvas({
           <div className="absolute inset-0 pointer-events-none grid grid-cols-2 grid-rows-2 p-5 gap-6">
             {/* Top-Left: Bank A */}
             <div className="border-2 border-dashed border-cyan-300/80 bg-cyan-50/40 rounded-2xl p-3 flex flex-col justify-start">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1.5 rounded-xl bg-white border border-cyan-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse" />
-                <span className="text-[10px] font-extrabold tracking-wider text-cyan-900 uppercase font-mono">
-                  BANK A • Retail Clearing Hub (A101 · A102)
+              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-cyan-200 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-cyan-500" />
+                <span className="text-xs font-bold text-cyan-900">
+                  Bank A · Retail
                 </span>
               </div>
             </div>
 
             {/* Top-Right: Bank B */}
             <div className="border-2 border-dashed border-emerald-300/80 bg-emerald-50/40 rounded-2xl p-3 flex flex-col justify-start items-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1.5 rounded-xl bg-white border border-emerald-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-extrabold tracking-wider text-emerald-900 uppercase font-mono">
-                  BANK B • Corporate Treasury Core (B201 · B205)
+              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-emerald-200 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="text-xs font-bold text-emerald-900">
+                  Bank B · Business
                 </span>
               </div>
             </div>
 
             {/* Bottom-Left: Bank D */}
             <div className="border-2 border-dashed border-amber-300/80 bg-amber-50/40 rounded-2xl p-3 flex flex-col justify-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1.5 rounded-xl bg-white border border-amber-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                <span className="text-[10px] font-extrabold tracking-wider text-amber-900 uppercase font-mono">
-                  BANK D • Wealth & Remittance Gateway (D401 · D410)
+              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-amber-200 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+                <span className="text-xs font-bold text-amber-900">
+                  Bank D · Remittance
                 </span>
               </div>
             </div>
 
             {/* Bottom-Right: Bank C */}
             <div className="border-2 border-dashed border-purple-300/80 bg-purple-50/40 rounded-2xl p-3 flex flex-col justify-end items-end">
-              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1.5 rounded-xl bg-white border border-purple-200 shadow-xs">
-                <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
-                <span className="text-[10px] font-extrabold tracking-wider text-purple-900 uppercase font-mono">
-                  BANK C • Regional Cooperative Society (C301 · C310)
+              <div className="inline-flex items-center gap-1.5 w-fit px-3 py-1 rounded-xl bg-white border border-purple-200 shadow-xs">
+                <span className="w-2 h-2 rounded-full bg-purple-500" />
+                <span className="text-xs font-bold text-purple-900">
+                  Bank C · Co-op
                 </span>
               </div>
             </div>
